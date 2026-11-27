@@ -156,13 +156,22 @@ const lonlat = p => [p[0] / KX, -p[1] / KY];
 // Figure: the model's transmission grid
 // ================================================================================================
 const GF = window.GRID_FIGURE, BM = window.BASEMAP;
+// line classes: key, legend name, colour (widths per figure size in GRID_SIZES)
 const GRID_CLASSES = [
-  // key, legend name, colour, width (pt), dash
-  ["lv", "220 kV and below", "#5b8fc7", 0.38, ""],
-  ["hv", "400 kV", "#a8326a", 0.85, ""],
-  ["dc", "HVDC link", "#24323d", 0.9, "2.4 1.3"],
-  ["border", "Cross-border line", "#c0652a", 1.25, ""],
+  ["lv", "220 kV and below", "#5b8fc7"],
+  ["hv", "400 kV", "#a8326a"],
+  ["dc", "HVDC link", "#24323d"],
+  ["border", "Cross-border line", "#c0652a"],
 ];
+// Every size is in pt at the final printed size, so the report uses the file at 100 %.
+// small = 0.6 x the 468 pt text width (Overleaf 513b53a); text 7 pt, the smallest that reads next to
+// a 10 pt caption, and it keeps the legend to two rows.
+const GRID_SIZES = {
+  small: { W: 280.8, tex: "width=0.6\\textwidth", pt: 7, scalePt: 6.5, lw: { lv: 0.3, hv: 0.8, dc: 0.75, border: 1.1 }, dash: "1.8 1",
+           coast: 0.3, region: 0.25, regionCol: "#dcdcd6", city: 1.2, halo: 1.6, trafo: 0.55, legRow: 9.5, sw: 11, gap: 8, bar: 1.5, frame: 0.4 },
+  full:  { W: 468, tex: "width=\\textwidth", pt: 8, scalePt: 7, lw: { lv: 0.38, hv: 0.85, dc: 0.9, border: 1.25 }, dash: "2.4 1.3",
+           coast: 0.4, region: 0.35, regionCol: "#c9c9c3", city: 1.5, halo: 2, trafo: 0.95, legRow: 12, sw: 14, gap: 10, bar: 2, frame: 0.5 },
+};
 const gClass = c => c.t === "trafo" ? "trafo" : c.cls === "international" ? "border"
   : (c.kv === 250 || c.kv === 320) ? "dc" : (parseFloat(c.kv) >= 300 ? "hv" : "lv");
 const gridCounts = (() => {
@@ -170,24 +179,27 @@ const gridCounts = (() => {
   for (const c of GF.corridors) { n[gClass(c)]++; (c.ab || []).forEach(x => nodes.add(x)); if (c.t === "line") km += c.km || 0; }
   return { ...n, nodes: nodes.size, km };
 })();
-const gridOpts = { lv: true, hv: true, dc: true, border: true, trafo: true, regions: true, cities: "main", soto: false, seaLabels: true };
+const gridOpts = { size: "small", lv: true, hv: true, dc: true, border: true, trafo: false, regions: true, cities: "main", soto: false, seaLabels: true, countryLabels: true };
 
 function gridSVG(o, forExport) {
-  const W = 468;                                   // pt: the report's text width (Figure 1 is 468 pt wide)
+  const Z = GRID_SIZES[o.size] || GRID_SIZES.small, W = Z.W, PT = Z.pt;
   const X0 = -808, Y0 = -4893, MW = 1112, MH = 906; // km window: mainland, Balearics, the border strips
-  const s = W / MW, MHpt = MH * s;
+  const s = W / MW, MHpt = MH * s, k = W / 468;     // k: offsets shrink with the map
   const P = (x, y) => `${((x - X0) * s).toFixed(2)},${((y - Y0) * s).toFixed(2)}`;
   const out = [];
   const T = (x, y, str, pt, extra = "") => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${pt}" ${extra}>${esc(str)}</text>`;
+  const HALO = `stroke="#ffffff" stroke-width="${Z.halo}" paint-order="stroke" stroke-linejoin="round"`;
   // legend items (only the layers that are shown)
   const leg = [];
-  for (const k of ["hv", "lv", "dc", "border"]) { const [, name, col, w, dash] = GRID_CLASSES.find(c => c[0] === k); if (o[k]) leg.push({ kind: "line", name, col, w, dash }); }
-  if (o.trafo) leg.push({ kind: "sq", name: "Transformer", col: "#24323d" });
+  for (const key of ["hv", "lv", "dc", "border"]) { const [, name, col] = GRID_CLASSES.find(c => c[0] === key); if (o[key]) leg.push({ kind: "line", name, col, w: Z.lw[key], dash: key === "dc" ? Z.dash : "" }); }
+  if (o.trafo) leg.push({ kind: "sq", name: "Transformer", col: "#4a5560" });
   if (o.soto) leg.push({ kind: "dia", name: "Soto de Ribera", col: "#c0652a" });
-  const LPT = 8, gap = 10, sw = 14;
+  const sw = Z.sw, gap = Z.gap;
   const rows = [[]]; let rw = 0;
-  for (const L of leg) { const w = sw + 4 + textW(L.name, LPT) + gap; if (rw + w > W && rows.at(-1).length) { rows.push([]); rw = 0; } rows.at(-1).push({ ...L, lw: w }); rw += w; }
-  const legH = leg.length ? rows.length * 12 + 8 : 0, H = MHpt + legH;
+  for (const L of leg) { const w = sw + 3 + textW(L.name, PT) + gap; if (rw + w > W && rows.at(-1).length) { rows.push([]); rw = 0; } rows.at(-1).push({ ...L, lw: w }); rw += w; }
+  // balance two rows (3 + 2 rather than 4 + 1)
+  if (rows.length === 2 && rows[1].length === 1 && rows[0].length > 2) rows[1].unshift(rows[0].pop());
+  const legH = leg.length ? rows.length * Z.legRow + PT * 0.6 : 0, H = MHpt + legH;
 
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H.toFixed(2)}" width="${W}pt" height="${H.toFixed(2)}pt" font-family='${FONT}' role="img" aria-label="Map of the model's transmission grid in Spain">`);
   if (forExport) out.push(`<defs><style>${fontCSS}</style></defs>`);
@@ -197,76 +209,74 @@ function gridSVG(o, forExport) {
   out.push(`<rect x="0" y="0" width="${W}" height="${MHpt.toFixed(2)}" fill="#f3f6f8"/>`);  // sea
   // land: map units, scaled into pt; stroke widths are in map units (pt / s)
   out.push(`<g transform="matrix(${s} 0 0 ${s} ${(-X0 * s).toFixed(3)} ${(-Y0 * s).toFixed(3)})" stroke-linejoin="round">`);
-  for (const [name, d] of Object.entries(BM.outline)) {
-    out.push(`<path d="${d}" fill="${name === "Spain" ? "#fbfbfa" : "#e9e9e6"}" stroke="#9a9a94" stroke-width="${(0.4 / s).toFixed(3)}"/>`);
+  for (const [name, dd] of Object.entries(BM.outline)) {
+    out.push(`<path d="${dd}" fill="${name === "Spain" ? "#fbfbfa" : "#e9e9e6"}" stroke="#9a9a94" stroke-width="${(Z.coast / s).toFixed(3)}"/>`);
   }
-  if (o.regions) out.push(`<path d="${BM.regions}" fill="none" stroke="#c9c9c3" stroke-width="${(0.35 / s).toFixed(3)}"/>`);
+  if (o.regions) out.push(`<path d="${BM.regions}" fill="none" stroke="${Z.regionCol}" stroke-width="${(Z.region / s).toFixed(3)}"/>`);
   out.push(`</g>`);
   // grid: one path per class, thin ones first
   const byClass = { lv: [], hv: [], dc: [], border: [] }, trafos = [];
   for (const c of GF.corridors) {
-    const k = gClass(c);
-    if (k === "trafo") { trafos.push(c); continue; }
-    byClass[k].push(`M${P(c.a[0], c.a[1])}L${P(c.b[0], c.b[1])}`);
+    const key = gClass(c);
+    if (key === "trafo") { trafos.push(c); continue; }
+    byClass[key].push(`M${P(c.a[0], c.a[1])}L${P(c.b[0], c.b[1])}`);
   }
-  for (const [k, , col, w, dash] of GRID_CLASSES) if (o[k] && byClass[k].length)
-    out.push(`<path d="${byClass[k].join("")}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}" stroke-linecap="butt"` : ""}/>`);
+  for (const [key, , col] of GRID_CLASSES) if (o[key] && byClass[key].length)
+    out.push(`<path d="${byClass[key].join("")}" fill="none" stroke="${col}" stroke-width="${Z.lw[key]}"${key === "dc" ? ` stroke-dasharray="${Z.dash}" stroke-linecap="butt"` : ` stroke-linecap="round"`}/>`);
   if (o.trafo) {
-    const a = 0.95, seen = new Set(), d = [];
+    const a = Z.trafo, seen = new Set(), dd = [];
     for (const c of trafos) {
       const x = (c.a[0] - X0) * s, y = (c.a[1] - Y0) * s, key = `${x.toFixed(1)},${y.toFixed(1)}`;
       if (seen.has(key)) continue; seen.add(key);
-      d.push(`M${(x - a).toFixed(2)},${(y - a).toFixed(2)}h${2 * a}v${2 * a}h${-2 * a}z`);
+      dd.push(`M${(x - a).toFixed(2)},${(y - a).toFixed(2)}h${2 * a}v${2 * a}h${-2 * a}z`);
     }
-    out.push(`<path d="${d.join("")}" fill="#24323d" stroke="#ffffff" stroke-width="0.25"/>`);
+    out.push(`<path d="${dd.join("")}" fill="#4a5560"/>`);
   }
-  // sea and country names
-  if (o.seaLabels) {
-    const lab = (lon, lat, str, pt, anchor = "middle") => { const x = (lon * KX - X0) * s, y = (-lat * KY - Y0) * s; return T(x, y, str, pt, `text-anchor="${anchor}" font-style="italic" fill="#7d8790"`); };
-    out.push(lab(-8.35, 36.45, "Atlantic Ocean", 8));
-    out.push(lab(0.9, 37.75, "Mediterranean Sea", 8));
-    out.push(lab(-8.05, 40.1, "Portugal", 8));
-    out.push(lab(0.9, 43.55, "France", 8));
-  }
+  // sea and country names (placed clear of coasts and of the scale bar at both sizes)
+  const lab = (lon, lat, str) => { const x = (lon * KX - X0) * s, y = (-lat * KY - Y0) * s; return T(x, y, str, PT, `text-anchor="middle" font-style="italic" fill="#7d8790"`); };
+  if (o.seaLabels) { out.push(lab(-8.1, 36.7, "Atlantic Ocean")); out.push(lab(1.35, 37.85, "Mediterranean Sea")); }
+  if (o.countryLabels) { out.push(lab(-8.05, 40.1, "Portugal")); out.push(lab(0.9, 43.55, "France")); }
   // cities
   if (o.cities !== "none") {
-    const OFF = { Oviedo: [-3, -3, "end"], "San Sebastián": [3, -2.5, "start"], Porto: [-3, 2.5, "end"], Lisboa: [-3, 2.5, "end"], Vigo: [-3, 2.5, "end"], "A Coruña": [-3, -2, "end"], Bilbao: [2.5, -2.5, "start"], Barcelona: [-3, -2.5, "end"], Valencia: [-3, 0, "end"], Alicante: [-3, 2.5, "end"], Palma: [0, -3, "middle"], Murcia: [-3, 2.5, "end"], Málaga: [0, 7.5, "middle"] };
+    const OFF = { Oviedo: [-3, -3, "end"], "San Sebastián": [3, -2.5, "start"], Porto: [-3, 2.5, "end"], Vigo: [-3, 2.5, "end"], "A Coruña": [-3, -2, "end"], Bilbao: [2.5, -2.5, "start"], Barcelona: [-3, -2.5, "end"], Valencia: [3, 7.5, "start"], Alicante: [-3, 2.5, "end"], Palma: [0, -3, "middle"], Murcia: [-3, 2.5, "end"], "Málaga": [0, 7.5, "middle"] };
     const maxRank = o.cities === "main" ? 1 : 2;
+    const f = Math.max(k, 0.8);  // label offsets: a little tighter on the small map
     for (const c of BM.cities) {
       if (c.rank > maxRank || c.name === "Lisboa") continue;
       const x = (c.x - X0) * s, y = (c.y - Y0) * s, [dx, dy, anc] = OFF[c.name] || [3, 2.5, "start"];
-      out.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${c.rank === 1 ? 1.5 : 1.15}" fill="#111111" stroke="#ffffff" stroke-width="0.5"/>`);
-      out.push(T(x + dx, y + dy, c.name, c.rank === 1 ? 7.5 : 7, `text-anchor="${anc}" fill="#111111" stroke="#ffffff" stroke-width="2" paint-order="stroke" stroke-linejoin="round"`));
+      out.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${Z.city}" fill="#111111" stroke="#ffffff" stroke-width="0.45"/>`);
+      out.push(T(x + dx * f, y + dy * f, c.name, PT, `text-anchor="${anc}" fill="#111111" ${HALO}`));
     }
   }
   if (o.soto) {
-    const x = (BM.soto.x - X0) * s, y = (BM.soto.y - Y0) * s, a = 3.4;
-    out.push(`<path d="M${x},${y - a}L${x + a},${y}L${x},${y + a}L${x - a},${y}Z" fill="#c0652a" stroke="#ffffff" stroke-width="0.7"/>`);
-    out.push(T(x - 5, y + 9, "Soto de Ribera", 8, `text-anchor="end" font-weight="700" fill="#111111" stroke="#ffffff" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round"`));
+    const x = (BM.soto.x - X0) * s, y = (BM.soto.y - Y0) * s, a = 3.4 * Math.max(k, 0.75);
+    out.push(`<path d="M${x},${y - a}L${x + a},${y}L${x},${y + a}L${x - a},${y}Z" fill="#c0652a" stroke="#ffffff" stroke-width="0.6"/>`);
+    out.push(T(x - a - 1.5, y + a + PT, "Soto de Ribera", PT, `text-anchor="end" font-weight="700" fill="#111111" ${HALO}`));
   }
   // scale bar, bottom left in the Gulf of Cádiz
   {
-    const x = 8, y = MHpt - 9, km100 = 100 * s;
-    out.push(`<g fill="#24323d" font-size="7">`);
-    out.push(`<rect x="${x}" y="${y.toFixed(2)}" width="${km100.toFixed(2)}" height="2" fill="#24323d"/>`);
-    out.push(`<rect x="${(x + km100).toFixed(2)}" y="${y.toFixed(2)}" width="${km100.toFixed(2)}" height="2" fill="#ffffff" stroke="#24323d" stroke-width="0.4"/>`);
-    out.push(T(x, y - 2.5, "0", 7, `text-anchor="middle"`) + T(x + km100, y - 2.5, "100", 7, `text-anchor="middle"`) + T(x + 2 * km100, y - 2.5, "200 km", 7, `text-anchor="start" dx="-4"`));
+    const x = 6 * Math.max(k, 0.8) + 2, y = MHpt - 4 - Z.bar - 2 * k, km100 = 100 * s, sp = Z.scalePt;
+    out.push(`<g fill="#24323d" stroke="#f3f6f8" stroke-width="1.4" paint-order="stroke" stroke-linejoin="round">`);
+    out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${km100.toFixed(2)}" height="${Z.bar}" fill="#24323d"/>`);
+    out.push(`<rect x="${(x + km100).toFixed(2)}" y="${y.toFixed(2)}" width="${km100.toFixed(2)}" height="${Z.bar}" fill="#ffffff" stroke="#24323d" stroke-width="0.35"/>`);
+    out.push(T(x, y - 1.8, "0", sp, `text-anchor="middle"`) + T(x + km100, y - 1.8, "100", sp, `text-anchor="middle"`) + T(x + 2 * km100, y - 1.8, "200 km", sp, `text-anchor="start" dx="${(-sp * 0.45).toFixed(2)}"`));
     out.push(`</g>`);
   }
   out.push(`</g>`);
-  out.push(`<rect x="0.25" y="0.25" width="${W - 0.5}" height="${(MHpt - 0.5).toFixed(2)}" fill="none" stroke="#9a9a94" stroke-width="0.5"/>`);
-  // legend under the map
-  let y = MHpt + 13;
+  out.push(`<rect x="${Z.frame / 2}" y="${Z.frame / 2}" width="${W - Z.frame}" height="${(MHpt - Z.frame).toFixed(2)}" fill="none" stroke="#9a9a94" stroke-width="${Z.frame}"/>`);
+  // legend under the map, rows centred
+  let y = MHpt + Z.legRow + 0.5;
   for (const row of rows) {
     const tot = row.reduce((a, L) => a + L.lw, 0) - gap; let x = (W - tot) / 2;
     for (const L of row) {
-      if (L.kind === "line") out.push(`<line x1="${x.toFixed(2)}" y1="${(y - 2.8).toFixed(2)}" x2="${(x + sw).toFixed(2)}" y2="${(y - 2.8).toFixed(2)}" stroke="${L.col}" stroke-width="${Math.max(L.w, 0.6) * 1.4}"${L.dash ? ` stroke-dasharray="${L.dash}"` : ""}/>`);
-      else if (L.kind === "sq") out.push(`<rect x="${(x + sw / 2 - 1.6).toFixed(2)}" y="${(y - 4.4).toFixed(2)}" width="3.2" height="3.2" fill="${L.col}"/>`);
-      else { const cx = x + sw / 2, cy = y - 2.8, a = 3.2; out.push(`<path d="M${cx},${cy - a}L${cx + a},${cy}L${cx},${cy + a}L${cx - a},${cy}Z" fill="${L.col}"/>`); }
-      out.push(T(x + sw + 4, y, L.name, LPT, `fill="#111111"`));
+      const my = y - PT * 0.33;
+      if (L.kind === "line") out.push(`<line x1="${x.toFixed(2)}" y1="${my.toFixed(2)}" x2="${(x + sw).toFixed(2)}" y2="${my.toFixed(2)}" stroke="${L.col}" stroke-width="${Math.max(L.w * 1.3, 0.6).toFixed(2)}"${L.dash ? ` stroke-dasharray="${L.dash}"` : ""}/>`);
+      else if (L.kind === "sq") { const a = Math.max(Z.trafo * 1.6, 1.3); out.push(`<rect x="${(x + sw / 2 - a).toFixed(2)}" y="${(my - a).toFixed(2)}" width="${2 * a}" height="${2 * a}" fill="${L.col}"/>`); }
+      else { const cx = x + sw / 2, a = PT * 0.4; out.push(`<path d="M${cx},${my - a}L${cx + a},${my}L${cx},${my + a}L${cx - a},${my}Z" fill="${L.col}"/>`); }
+      out.push(T(x + sw + 3, y, L.name, PT, `fill="#111111"`));
       x += L.lw;
     }
-    y += 12;
+    y += Z.legRow;
   }
   out.push(`</svg>`);
   return { svg: out.join(""), W, H };
@@ -300,11 +310,12 @@ const FIGS = [
     id: "grid", tab: "Transmission grid", file: "model-grid", label: "fig:model-grid",
     title: "The model's transmission grid",
     lead: `Every line and transformer the AC power flow runs on, from the newest 2024 run's grid (${GF.run_name}). All 2024 runs share it.`,
-    opts: gridOpts, draw: gridSVG, caption: gridCaption, csv: gridCSV,
+    opts: gridOpts, draw: gridSVG, caption: gridCaption, csv: gridCSV, texWidth: () => (GRID_SIZES[gridOpts.size] || GRID_SIZES.small).tex,
     controls: [
       { lbl: "Lines", items: [["hv", "400 kV", "#a8326a"], ["lv", "220 kV and below", "#5b8fc7"], ["dc", "HVDC", "#24323d"], ["border", "Cross-border", "#c0652a"], ["trafo", "Transformers"]] },
-      { lbl: "Map", items: [["regions", "Regions"], ["soto", "Soto de Ribera"], ["seaLabels", "Sea and country names"]] },
+      { lbl: "Map", items: [["regions", "Regions"], ["soto", "Soto de Ribera"], ["seaLabels", "Sea names"], ["countryLabels", "Country names"]] },
       { lbl: "Cities", seg: "cities", choices: [["none", "None"], ["main", "Four largest"], ["more", "More"]] },
+      { lbl: "Size", seg: "size", choices: [["small", "0.6 × text width (report)"], ["full", "Full text width"]] },
     ],
     facts: () => {
       const c = gridCounts;
@@ -328,7 +339,7 @@ const latexOf = F => {
   \\centering
   \\caption[${tex(c.short)}]{${tex(c.text)}}
   \\label{${F.label}}
-  \\includegraphics[width=\\textwidth]{Images/${F.file}.pdf}
+  \\includegraphics[${F.texWidth ? F.texWidth() : "width=\\textwidth"}]{Images/${F.file}.pdf}
   \\source{${c.sourceTex || tex(c.source)}}
 \\end{figure}`;
 };
@@ -376,7 +387,10 @@ function renderPanel(F) {
 
 function draw(F) {
   const c = F.caption();
-  $("svg-" + F.id).innerHTML = F.draw(F.opts, false).svg;
+  const fig = F.draw(F.opts, false);
+  $("svg-" + F.id).innerHTML = fig.svg;
+  // true to scale on the page: the paper's text column stands for the 468 pt text width
+  const sv = $("svg-" + F.id).querySelector("svg"); sv.style.width = `${(fig.W / 468 * 100).toFixed(2)}%`; sv.style.margin = "0 auto";
   $("cap-" + F.id).innerHTML = `<b>Figure ?:</b> ${esc(c.text)}`;
   $("src-" + F.id).innerHTML = `<i>Source:</i> ${esc(c.source)}`;
   $("tex-" + F.id).textContent = latexOf(F);
