@@ -118,6 +118,7 @@ html.embed, .embed body { background: transparent; }
 
 <script src="reference/basemap.js"></script>
 <script src="reference/grid_figure.js"></script>
+<script src="reference/generators_figure.js"></script>
 <script src="reference/latin_modern.js"></script>
 <script>
 (() => {
@@ -303,6 +304,160 @@ function gridCSV() {
 }
 
 // ================================================================================================
+// Figures: generators by technology, circle area = capacity (2024, and the two 2035 scenarios)
+// ================================================================================================
+const GEN = window.GEN_FIGURE || {};
+// the website's plant colours (viewer.css --cat-*, light theme), so the figures match the Power plant map
+const GEN_TECH = [
+  ["Solar", "#eda100"], ["Wind", "#1baf7a"], ["Hydro", "#2a78d6"], ["Gas", "#eb6834"],
+  ["Nuclear", "#4a3aa7"], ["Coal", "#e34948"], ["Biomass", "#e87ba4"], ["Imports", "#008300"],
+];
+const GEN_COL = Object.fromEntries(GEN_TECH);
+const GEN_LABEL = { Imports: "Import (border node)" };
+const GEN_PANELS = { y2024: "2024", trinity: "Trinity", necp: "NECP Essentials" };
+// one area scale for every generator figure (2024 and 2035 compare directly): r in pt = R1000 · √(MW / 1000)
+const R1000 = 3.6;
+const genR = mw => Math.max(0.55, R1000 * Math.sqrt(Math.max(mw, 0) / 1000));
+const genTotals = key => {
+  const t = {}; for (const g of (GEN[key] || { groups: [] }).groups) t[g.f] = (t[g.f] || 0) + g.cap; return t;
+};
+
+function genSVG(o, forExport, keys) {
+  const Z = GRID_SIZES[o.size] || GRID_SIZES.small, PT = Z.pt;
+  const two = keys.length === 2;
+  const W = two ? 468 : Z.W, gapP = two ? 8 : 0, pw = two ? (W - gapP) / 2 : W;
+  const X0 = -808, Y0 = -4893, MW = 1112, MH = 906;
+  const s = pw / MW, MHpt = MH * s, k = pw / 468;
+  const titleH = two || o.title ? PT + 5 : 0;
+  const T = (x, y, str, pt, extra = "") => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${pt}" ${extra}>${esc(str)}</text>`;
+  const HALO = `stroke="#ffffff" stroke-width="${Z.halo}" paint-order="stroke" stroke-linejoin="round"`;
+  const shown = f => f === "Imports" ? o.imports : o[f] !== false;
+  // technologies present in the panels, in legend order
+  const present = GEN_TECH.map(t => t[0]).filter(f => shown(f) && keys.some(kk => (GEN[kk] || { groups: [] }).groups.some(g => g.f === f)));
+  // legend: technology row(s), then the circle-size key
+  const leg = present.map(f => {
+    const tot = keys.map(kk => genTotals(kk)[f] || 0);
+    const name = (GEN_LABEL[f] || f) + (o.totals ? " (" + tot.map(v => (v / 1000).toFixed(1)).join(" / ") + " GW)" : "");
+    return { f, name };
+  });
+  const sw = PT * 0.9, gap = Z.gap;
+  const rows = [[]]; let rw = 0;
+  for (const L of leg) { const w = sw + 3 + textW(L.name, PT) + gap; if (rw + w > W && rows.at(-1).length) { rows.push([]); rw = 0; } rows.at(-1).push({ ...L, lw: w }); rw += w; }
+  if (rows.length === 2 && rows[1].length < rows[0].length - 2) while (rows[1].length < rows[0].length - 1) rows[1].unshift(rows[0].pop());
+  const SIZES = [[100, "100 MW"], [1000, "1 GW"], [3000, "3 GW"]];
+  const sizeH = 2 * genR(3000);   // the size key sits just under the last technology row
+  const legH = 0.5 + rows.length * Z.legRow + PT * 0.7 + sizeH + 3;
+  const H = titleH + MHpt + legH;
+
+  const out = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H.toFixed(2)}" width="${W}pt" height="${H.toFixed(2)}pt" font-family='${FONT}' role="img" aria-label="Map of generating capacity by technology">`);
+  if (forExport) out.push(`<defs><style>${fontCSS}</style></defs>`);
+  out.push(`<rect x="0" y="0" width="${W}" height="${H.toFixed(2)}" fill="#ffffff"/>`);
+  keys.forEach((key, i) => {
+    const ox = i * (pw + gapP), oy = titleH, D = GEN[key] || { groups: [] };
+    const cid = `gen-clip-${key}-${i}`;
+    if (titleH) out.push(T(ox + pw / 2, PT + 1, two ? GEN_PANELS[key] : (o.title || ""), PT + 0.5, `text-anchor="middle" font-weight="700" fill="#111111"`));
+    out.push(`<defs><clipPath id="${cid}"><rect x="${ox}" y="${oy}" width="${pw}" height="${MHpt.toFixed(2)}"/></clipPath></defs>`);
+    out.push(`<g clip-path="url(#${cid})">`);
+    out.push(`<rect x="${ox}" y="${oy}" width="${pw}" height="${MHpt.toFixed(2)}" fill="#f3f6f8"/>`);
+    out.push(`<g transform="matrix(${s} 0 0 ${s} ${(ox - X0 * s).toFixed(3)} ${(oy - Y0 * s).toFixed(3)})" stroke-linejoin="round">`);
+    for (const [name, dd] of Object.entries(BM.outline))
+      out.push(`<path d="${dd}" fill="${name === "Spain" ? "#fbfbfa" : "#e9e9e6"}" stroke="#9a9a94" stroke-width="${(Z.coast / s).toFixed(3)}"/>`);
+    if (o.regions) out.push(`<path d="${BM.regions}" fill="none" stroke="${Z.regionCol}" stroke-width="${(Z.region / s).toFixed(3)}"/>`);
+    out.push(`</g>`);
+    const X = x => ox + (x - X0) * s, Y = y => oy + (y - Y0) * s;
+    // faint 400 kV grid for orientation
+    if (o.grid400) {
+      const d = GF.corridors.filter(c => gClass(c) === "hv").map(c => `M${X(c.a[0]).toFixed(2)},${Y(c.a[1]).toFixed(2)}L${X(c.b[0]).toFixed(2)},${Y(c.b[1]).toFixed(2)}`).join("");
+      out.push(`<path d="${d}" fill="none" stroke="#c4c4bf" stroke-width="${(Z.lw.hv * 0.6).toFixed(2)}" stroke-linecap="round"/>`);
+    }
+    // generators: biggest first, so small ones stay visible on top
+    const gs = D.groups.filter(g => shown(g.f) && g.cap > 0).sort((a, b) => b.cap - a.cap);
+    out.push(`<g fill-opacity="0.78" stroke="#ffffff" stroke-width="0.3">`);
+    for (const g of gs) out.push(`<circle cx="${X(g.x).toFixed(2)}" cy="${Y(g.y).toFixed(2)}" r="${genR(g.cap).toFixed(2)}" fill="${GEN_COL[g.f] || "#888"}"/>`);
+    out.push(`</g>`);
+    // names
+    const lab = (lon, lat, str) => T(X(lon * KX), Y(-lat * KY), str, PT, `text-anchor="middle" font-style="italic" fill="#7d8790"`);
+    if (o.countryLabels) { out.push(lab(-8.05, 40.1, "Portugal")); out.push(lab(0.9, 43.55, "France")); }
+    if (o.seaLabels && !two) { out.push(lab(-8.1, 36.7, "Atlantic Ocean")); out.push(lab(1.35, 37.85, "Mediterranean Sea")); }
+    if (o.cities !== "none") {
+      const OFF = { Barcelona: [-3, -2.5, "end"], Valencia: [3, 7.5, "start"] };
+      const f = Math.max(k, 0.8);
+      for (const c of BM.cities) {
+        if (c.rank > (o.cities === "main" ? 1 : 2) || c.name === "Lisboa") continue;
+        const [dx, dy, anc] = OFF[c.name] || [3, 2.5, "start"];
+        out.push(`<circle cx="${X(c.x).toFixed(2)}" cy="${Y(c.y).toFixed(2)}" r="${Z.city}" fill="#111111" stroke="#ffffff" stroke-width="0.45"/>`);
+        out.push(T(X(c.x) + dx * f, Y(c.y) + dy * f, c.name, PT, `text-anchor="${anc}" fill="#111111" ${HALO}`));
+      }
+    }
+    // scale bar in the first panel only
+    if (i === 0) {
+      const x = ox + 6 * Math.max(k, 0.8) + 2, y = oy + MHpt - 4 - Z.bar - 2 * k, km100 = 100 * s, sp = Z.scalePt;
+      out.push(`<g fill="#24323d" stroke="#f3f6f8" stroke-width="1.4" paint-order="stroke" stroke-linejoin="round">`);
+      out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${km100.toFixed(2)}" height="${Z.bar}" fill="#24323d" stroke="none"/>`);
+      out.push(`<rect x="${(x + km100).toFixed(2)}" y="${y.toFixed(2)}" width="${km100.toFixed(2)}" height="${Z.bar}" fill="#ffffff" stroke="#24323d" stroke-width="0.35"/>`);
+      out.push(T(x, y - 1.8, "0", sp, `text-anchor="middle"`) + T(x + km100, y - 1.8, "100", sp, `text-anchor="middle"`) + T(x + 2 * km100, y - 1.8, "200 km", sp, `text-anchor="start" dx="${(-sp * 0.45).toFixed(2)}"`));
+      out.push(`</g>`);
+    }
+    out.push(`</g>`);
+    out.push(`<rect x="${ox + Z.frame / 2}" y="${oy + Z.frame / 2}" width="${pw - Z.frame}" height="${(MHpt - Z.frame).toFixed(2)}" fill="none" stroke="#9a9a94" stroke-width="${Z.frame}"/>`);
+  });
+  // legend: technologies (centred rows), then the size key
+  let y = titleH + MHpt + Z.legRow + 0.5;
+  for (const row of rows) {
+    const tot = row.reduce((a, L) => a + L.lw, 0) - gap; let x = (W - tot) / 2;
+    for (const L of row) {
+      out.push(`<circle cx="${(x + sw / 2).toFixed(2)}" cy="${(y - PT * 0.33).toFixed(2)}" r="${(sw / 2).toFixed(2)}" fill="${GEN_COL[L.f]}" fill-opacity="0.85"/>`);
+      out.push(T(x + sw + 3, y, L.name, PT, `fill="#111111"`));
+      x += L.lw;
+    }
+    y += Z.legRow;
+  }
+  {
+    // size key: circles on one baseline, label right of each
+    const items = SIZES.map(([mw, t]) => ({ r: genR(mw), t, w: 2 * genR(mw) + 3 + textW(t, PT) + gap }));
+    const lead = "Capacity at a node:", lw = textW(lead, PT) + 6;
+    const tot = lw + items.reduce((a, it) => a + it.w, 0) - gap; let x = (W - tot) / 2;
+    const base = y - Z.legRow + PT * 0.7 + 2 * genR(3000);   // key circles are centred on base − r(3 GW), with their labels
+    out.push(T(x, base - genR(3000) + PT * 0.33, lead, PT, `fill="#111111"`)); x += lw;
+    for (const it of items) {
+      out.push(`<circle cx="${(x + it.r).toFixed(2)}" cy="${(base - genR(3000)).toFixed(2)}" r="${it.r.toFixed(2)}" fill="none" stroke="#56626b" stroke-width="0.5"/>`);
+      out.push(T(x + 2 * it.r + 3, base - genR(3000) + PT * 0.33, it.t, PT, `fill="#111111"`));
+      x += it.w;
+    }
+  }
+  out.push(`</svg>`);
+  return { svg: out.join(""), W, H };
+}
+
+function genCSV(keys) {
+  const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const rows = [["case", "run", "node", "technology", "capacity_MW", "units", "unit_types", "lon", "lat"].join(",")];
+  for (const key of keys) {
+    const D = GEN[key]; if (!D) continue;
+    for (const g of D.groups) { const [lon, lat] = lonlat([g.x, g.y]); rows.push([GEN_PANELS[key], D.run, g.bus, g.f, g.cap, g.n, g.tech, lon.toFixed(4), lat.toFixed(4)].map(q).join(",")); }
+  }
+  return rows.join("\n") + "\n";
+}
+const genFacts = keys => {
+  const T = keys.map(genTotals), fs = GEN_TECH.map(t => t[0]).filter(f => T.some(t => t[f]));
+  return fs.map(f => [f + ", GW" + (keys.length > 1 ? " (" + keys.map(kk => GEN_PANELS[kk]).join(" / ") + ")" : ""), T.map(t => ((t[f] || 0) / 1000).toFixed(1)).join(" / "), GEN_COL[f]]);
+};
+const genOpts2024 = { size: "small", Solar: true, Wind: true, Hydro: true, Gas: true, Nuclear: true, Coal: true, Biomass: true, imports: false, regions: true, grid400: false, cities: "none", countryLabels: true, seaLabels: false, totals: false };
+const genOpts2035 = { ...genOpts2024, size: "full", layout: "both" };
+const genKeys2035 = () => genOpts2035.layout === "both" ? ["trinity", "necp"] : [genOpts2035.layout];
+const GEN_CONTROLS = (extra) => [
+  { lbl: "Technology", items: GEN_TECH.filter(t => t[0] !== "Imports").map(([f, c]) => [f, f, c, "dot"]).concat([["imports", "Import nodes", GEN_COL.Imports, "dot"]]) },
+  { lbl: "Map", items: [["regions", "Regions"], ["grid400", "400 kV grid (faint)"], ["countryLabels", "Country names"], ["seaLabels", "Sea names"], ["totals", "GW totals in legend"]] },
+  { lbl: "Cities", seg: "cities", choices: [["none", "None"], ["main", "Four largest"], ["more", "More"]] },
+  ...extra,
+];
+const GEN_SOURCE_2024 = {
+  source: "Drawn by the authors from the model's generator data, based on Nokandi (2025).",
+  sourceTex: "Drawn by the authors from the model's generator data, based on \\textcite{nokandi2025spanishgrid}.",
+};
+
+// ================================================================================================
 // Figure registry: add a figure by adding an entry here
 // ================================================================================================
 const FIGS = [
@@ -325,8 +480,46 @@ const FIGS = [
     },
     note: "Morocco and the Canary Islands are not in the grid model. Cross-border lines end at the border; exchange with France and Portugal is set by the market stages. Grid source: Nokandi (2025), Data of the Spanish Electric Power System, Zenodo, doi:10.5281/zenodo.14748878 (CC-BY 4.0). Bib key nokandi2025spanishgrid. In the report: Ch. 3 §3.2, Images/model-grid.pdf (re-export with Save PDF after a change here).",
   },
+  {
+    id: "gen2024", tab: "Generators 2024", file: "model-generators-2024", label: "fig:model-generators-2024",
+    title: "Generators in the 2024 case",
+    lead: `Generating capacity per grid node and technology, from the newest 2024 run (${(GEN.y2024 || {}).run_name}). Circle area is capacity, on the same scale as the 2035 figure.`,
+    opts: genOpts2024, draw: (o, ex) => genSVG(o, ex, ["y2024"]), csv: () => genCSV(["y2024"]),
+    texWidth: () => (GRID_SIZES[genOpts2024.size] || GRID_SIZES.small).tex,
+    caption: () => ({
+      short: "Generators in the model's 2024 case",
+      text: "Generating capacity in the model's 2024 case by technology. Circle area is proportional to the capacity at each grid node.",
+      ...GEN_SOURCE_2024,
+    }),
+    controls: GEN_CONTROLS([{ lbl: "Size", seg: "size", choices: [["small", "0.6 × text width (report)"], ["full", "Full text width"]] }]),
+    facts: () => genFacts(["y2024"]),
+    note: "Import nodes (the model's stand-in generators at the borders) are off by default: they are not plants. Generators at one node and of one technology are drawn as one circle.",
+  },
+  {
+    id: "gen2035", tab: "Generators 2035", file: "model-generators-2035", label: "fig:model-generators-2035",
+    title: "Generators in the two 2035 scenarios",
+    lead: `Trinity (${(GEN.trinity || {}).run_name}) and NECP Essentials (${(GEN.necp || {}).run_name}). Same colours and circle scale as the 2024 figure.`,
+    opts: genOpts2035, draw: (o, ex) => genSVG(o, ex, genKeys2035()), csv: () => genCSV(["trinity", "necp"]),
+    texWidth: () => genOpts2035.layout === "both" ? "width=\\textwidth" : (GRID_SIZES[genOpts2035.size] || GRID_SIZES.small).tex,
+    caption: () => {
+      const both = genOpts2035.layout === "both", name = GEN_PANELS[genOpts2035.layout];
+      return {
+        short: both ? "Generators in the model's 2035 scenarios" : `Generators in the model's 2035 ${name} scenario`,
+        text: both
+          ? "Generating capacity in the model's two 2035 scenarios by technology, Trinity on the left and NECP Essentials on the right. Circle area is proportional to the capacity at each grid node, on the same scale as the 2024 map."
+          : `Generating capacity in the model's 2035 ${name} scenario by technology. Circle area is proportional to the capacity at each grid node, on the same scale as the 2024 map.`,
+        source: "Drawn by the authors from the model's generator data. The 2035 capacities come from EMPIRE runs of the scenarios and are spread over the grid nodes by region.",
+        sourceTex: "Drawn by the authors from the model's generator data. The 2035 capacities come from EMPIRE runs of the scenarios and are spread over the grid nodes by region. \\TODO{SOURCE: EMPIRE citation key}",
+      };
+    },
+    controls: GEN_CONTROLS([
+      { lbl: "Show", seg: "layout", choices: [["both", "Both side by side"], ["trinity", "Trinity"], ["necp", "NECP Essentials"]] },
+      { lbl: "Size (one scenario)", seg: "size", choices: [["small", "0.6 × text width"], ["full", "Full text width"]] },
+    ]),
+    facts: () => genFacts(["trinity", "necp"]),
+    note: "Batteries are not drawn: the published 2035 runs predate the battery setting. Import nodes are off by default. Coal in 2035 is EMPIRE's fixed input schedule (EMPIRE cannot retire plants; see empire-2035-scenarios in the vault).",
+  },
 ];
-
 // ---------- panels ----------
 const ICON_IMG = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="6.5" r="1.4" fill="currentColor"/><path d="m2.5 12.5 4-4 3 3 2-2 3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 const ICON_DATA = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -352,7 +545,7 @@ function renderTabs(active) {
 function renderPanel(F) {
   const ctl = F.controls.map(g => g.seg
     ? `<div class="grp"><span class="lbl">${g.lbl}</span><span class="seg" data-seg="${g.seg}">${g.choices.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${F.opts[g.seg] === v}">${t}</button>`).join("")}</span></div>`
-    : `<div class="grp"><span class="lbl">${g.lbl}</span>${g.items.map(([k, t, col]) => `<label class="tog"><input type="checkbox" data-k="${k}"${F.opts[k] ? " checked" : ""}>${col ? `<i style="border-color:${col}"></i>` : ""}${t}</label>`).join("")}</div>`).join("");
+    : `<div class="grp"><span class="lbl">${g.lbl}</span>${g.items.map(([k, t, col, dot]) => `<label class="tog"><input type="checkbox" data-k="${k}"${F.opts[k] !== false && F.opts[k] !== undefined ? " checked" : ""}>${col ? (dot ? `<i style="width:9px;height:9px;border:0;border-radius:50%;background:${col}"></i>` : `<i style="border-color:${col}"></i>`) : ""}${t}</label>`).join("")}</div>`).join("");
   $("fig-panels").innerHTML = `
   <section class="card fig-card" id="fig-${F.id}">
     <div class="fig-head"><h2>${esc(F.title)}</h2><p>${esc(F.lead)}</p></div>
@@ -381,7 +574,7 @@ function renderPanel(F) {
     F.opts[sg.dataset.seg] = b.dataset.v; sg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); draw(F);
   }));
   card.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(F, b.dataset.act, b));
-  $("facts-" + F.id).innerHTML = F.facts().map(([name, n, col]) => `<tr><td class="sw">${col ? `<i style="display:inline-block;width:16px;border-top:2.5px solid ${col}"></i>` : ""}</td><td>${esc(name)}</td><td class="n">${nf(n)}</td></tr>`).join("");
+  $("facts-" + F.id).innerHTML = F.facts().map(([name, n, col]) => `<tr><td class="sw">${col ? `<i style="display:inline-block;width:16px;border-top:2.5px solid ${col}"></i>` : ""}</td><td>${esc(name)}</td><td class="n">${typeof n === "number" ? nf(n) : esc(n)}</td></tr>`).join("");
   draw(F);
 }
 

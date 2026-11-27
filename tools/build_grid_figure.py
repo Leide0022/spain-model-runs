@@ -1,4 +1,5 @@
-"""Build reference/grid_figure.js for the Figures page (figures.html): the model's transmission grid.
+"""Build reference/grid_figure.js and reference/generators_figure.js for the Figures page (figures.html):
+the model's transmission grid, and generator capacity per node for 2024 and the two 2035 scenarios.
 
 Reads the grid (corridors: lines, transformers, border lines with map positions) from one published
 run package, by default the newest 2024 main run. All 2024 runs share this grid; the REE-way runs add
@@ -30,7 +31,9 @@ def manifest_entry(run):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default="2024-ree-active-rules")
-    ap.add_argument("--font", help="file holding the Latin Modern @font-face rules (base64 OTF)")
+    ap.add_argument("--trinity", default="2035-trinity-p3-active", help="2035 Trinity run for the generator map")
+    ap.add_argument("--necp", default="2035-necp-p3-active", help="2035 NECP Essentials run for the generator map")
+    ap.add_argument("--font",help="file holding the Latin Modern @font-face rules (base64 OTF)")
     a = ap.parse_args()
 
     pkg, info = load_pkg(a.run), manifest_entry(a.run)
@@ -49,6 +52,20 @@ def main():
         f.write("// Written by tools/build_grid_figure.py: the model's grid for figures.html.\n")
         f.write("window.GRID_FIGURE = " + json.dumps(out, separators=(",", ":"), ensure_ascii=False) + ";\n")
     print(f"{dst}: {len(out['corridors'])} corridors from {a.run} ({out['commit']})")
+
+    # generators per grid node and technology (the run package's plant groups), for the generator maps
+    gens = {}
+    for key, run in (("y2024", a.run), ("trinity", a.trinity), ("necp", a.necp)):
+        p, e = load_pkg(run), manifest_entry(run)
+        gens[key] = {
+            "run": run, "run_name": e.get("name", run), "commit": (e.get("info") or {}).get("commit", ""),
+            "groups": [{k: g.get(k) for k in ("bus", "f", "x", "y", "cap", "n", "tech")} for g in p["plants"]["groups"]],
+        }
+    dst = os.path.join(HERE, "reference", "generators_figure.js")
+    with open(dst, "w", encoding="utf8", newline="\n") as f:
+        f.write("// Written by tools/build_grid_figure.py: generator capacity per grid node and technology for figures.html.\n")
+        f.write("window.GEN_FIGURE = " + json.dumps(gens, separators=(",", ":"), ensure_ascii=False) + ";\n")
+    print(f"{dst}: " + ", ".join(f"{k} {len(v['groups'])} groups ({v['run']})" for k, v in gens.items()))
 
     if a.font:
         s = open(a.font, encoding="utf8").read()
