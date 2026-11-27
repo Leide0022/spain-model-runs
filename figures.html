@@ -277,7 +277,9 @@ const gridCaption = () => {
   return {
     short: "The model's transmission grid",
     text: `The model's transmission grid, with ${nf(c.nodes)} nodes, ${nf(c.hv)} line corridors at 400\u00a0kV and ${nf(c.lv)} at 220\u00a0kV and below. Parallel circuits on one route are drawn as one line. Soto de Ribera lies in Asturias, on the north coast.`,
-    source: `Model grid data (run ${GF.run}, commit ${GF.commit}).`,
+    source: `Grid data from Nokandi (2025), built from OpenStreetMap; line types from PyPSA-Eur. Model run ${GF.run} (commit ${GF.commit}).`,
+    // LaTeX version: citations as in references.bib (nokandi2025spanishgrid is the proposed key, not in the bib yet)
+    sourceTex: `Grid data from \\textcite{nokandi2025spanishgrid}, built from OpenStreetMap; line types from PyPSA-Eur \\citep[Table~1]{horsch2018pypsaeur}. Model run ${GF.run} (commit ${GF.commit}).`,
   };
 };
 function gridCSV() {
@@ -311,7 +313,7 @@ const FIGS = [
         ["HVDC links (250 kV Mallorca, 320 kV INELFE part)", c.dc, "#24323d"], ["Cross-border lines (Spanish side)", c.border, "#c0652a"],
         ["Transformers", c.trafo, "#24323d"], ["Line length, km (one per corridor)", c.km]];
     },
-    note: "Morocco and the Canary Islands are not in the grid model. Cross-border lines end at the border; exchange with France and Portugal is set by the market stages. The source line still needs the PyPSA-Eur base network and its version (open question in the vault, grid-data-vs-pypsa-eur).",
+    note: "Morocco and the Canary Islands are not in the grid model. Cross-border lines end at the border; exchange with France and Portugal is set by the market stages. Grid source: Nokandi (2025), Data of the Spanish Electric Power System, Zenodo, doi:10.5281/zenodo.14748878 (CC-BY 4.0). Its bib key (nokandi2025spanishgrid, proposed) is not in references.bib yet.",
   },
 ];
 
@@ -328,7 +330,7 @@ const latexOf = F => {
   \\caption[${tex(c.short)}]{${tex(c.text)}}
   \\label{${F.label}}
   \\includegraphics[width=\\textwidth]{Images/${F.file}.png}
-  \\source{${tex(c.source)} \\TODO{SOURCE: PyPSA-Eur base network and version}}
+  \\source{${c.sourceTex || tex(c.source)}}
 \\end{figure}`;
 };
 
@@ -376,7 +378,7 @@ function draw(F) {
   const c = F.caption();
   $("svg-" + F.id).innerHTML = F.draw(F.opts, false).svg;
   $("cap-" + F.id).innerHTML = `<b>Figure ?:</b> ${esc(c.text)}`;
-  $("src-" + F.id).innerHTML = `<i>Source:</i> ${esc(c.source)} <span class="todo">[base network and version]</span>`;
+  $("src-" + F.id).innerHTML = `<i>Source:</i> ${esc(c.source)}`;
   $("tex-" + F.id).textContent = latexOf(F);
 }
 
