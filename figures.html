@@ -170,7 +170,7 @@ const gridCounts = (() => {
   for (const c of GF.corridors) { n[gClass(c)]++; (c.ab || []).forEach(x => nodes.add(x)); if (c.t === "line") km += c.km || 0; }
   return { ...n, nodes: nodes.size, km };
 })();
-const gridOpts = { lv: true, hv: true, dc: true, border: true, trafo: true, regions: true, cities: "main", soto: true, seaLabels: true };
+const gridOpts = { lv: true, hv: true, dc: true, border: true, trafo: true, regions: true, cities: "main", soto: false, seaLabels: true };
 
 function gridSVG(o, forExport) {
   const W = 468;                                   // pt: the report's text width (Figure 1 is 468 pt wide)
@@ -276,7 +276,7 @@ const gridCaption = () => {
   const c = gridCounts;
   return {
     short: "The model's transmission grid",
-    text: `The model's transmission grid, with ${nf(c.nodes)} nodes, ${nf(c.hv)} line corridors at 400\u00a0kV and ${nf(c.lv)} at 220\u00a0kV and below. Parallel circuits on one route are drawn as one line. Soto de Ribera lies in Asturias, on the north coast.`,
+    text: `The model's transmission grid, with ${nf(c.nodes)} nodes, ${nf(c.hv)} line corridors at 400\u00a0kV and ${nf(c.lv)} at 220\u00a0kV and below. Parallel circuits on one route are drawn as one line.`,
     source: `Grid data from Nokandi (2025), built from OpenStreetMap; line types from PyPSA-Eur. Model run ${GF.run} (commit ${GF.commit}).`,
     // LaTeX version: citations as in references.bib (nokandi2025spanishgrid is the proposed key, not in the bib yet)
     sourceTex: `Grid data from \\textcite{nokandi2025spanishgrid}, built from OpenStreetMap; line types from PyPSA-Eur \\citep[Table~1]{horsch2018pypsaeur}. Model run ${GF.run} (commit ${GF.commit}).`,
