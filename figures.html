@@ -110,7 +110,7 @@ html.embed, .embed body { background: transparent; }
 <main>
   <div class="intro">
     <h1>Figures</h1>
-    <p>Figures for the report, drawn from the model's own data in the report's font (Latin Modern) at the report's text width. Save one as SVG or PNG, then copy its LaTeX block into Overleaf.</p>
+    <p>Figures for the report, drawn from the model's own data in the report's font (Latin Modern) at the report's text width. Save one as PDF (vector, for Overleaf), SVG or PNG, then copy its LaTeX block.</p>
   </div>
   <div class="subtabs" role="tablist" id="fig-tabs"></div>
   <div id="fig-panels"></div>
@@ -273,13 +273,12 @@ function gridSVG(o, forExport) {
 }
 
 const gridCaption = () => {
-  const c = gridCounts;
+  // as in the report (Overleaf c6211f6, Ch. 3 \u00a73.2): no counts in Ch. 3 captions
   return {
     short: "The model's transmission grid",
-    text: `The model's transmission grid, with ${nf(c.nodes)} nodes, ${nf(c.hv)} line corridors at 400\u00a0kV and ${nf(c.lv)} at 220\u00a0kV and below. Parallel circuits on one route are drawn as one line.`,
-    source: `Grid data from Nokandi (2025), built from OpenStreetMap; line types from PyPSA-Eur. Model run ${GF.run} (commit ${GF.commit}).`,
-    // LaTeX version: citations as in references.bib (nokandi2025spanishgrid is the proposed key, not in the bib yet)
-    sourceTex: `Grid data from \\textcite{nokandi2025spanishgrid}, built from OpenStreetMap; line types from PyPSA-Eur \\citep[Table~1]{horsch2018pypsaeur}. Model run ${GF.run} (commit ${GF.commit}).`,
+    text: "The model's transmission grid. Parallel circuits on one route are drawn as one line, and cross-border lines end at the border.",
+    source: "Drawn by the authors from the model's grid data, based on Nokandi (2025); line types from PyPSA-Eur (H\u00f6rsch et al., 2018, Table 1).",
+    sourceTex: "Drawn by the authors from the model's grid data, based on \\textcite{nokandi2025spanishgrid}; line types from PyPSA-Eur \\citep[Table~1]{horsch2018pypsaeur}.",
   };
 };
 function gridCSV() {
@@ -313,7 +312,7 @@ const FIGS = [
         ["HVDC links (250 kV Mallorca, 320 kV INELFE part)", c.dc, "#24323d"], ["Cross-border lines (Spanish side)", c.border, "#c0652a"],
         ["Transformers", c.trafo, "#24323d"], ["Line length, km (one per corridor)", c.km]];
     },
-    note: "Morocco and the Canary Islands are not in the grid model. Cross-border lines end at the border; exchange with France and Portugal is set by the market stages. Grid source: Nokandi (2025), Data of the Spanish Electric Power System, Zenodo, doi:10.5281/zenodo.14748878 (CC-BY 4.0). Its bib key (nokandi2025spanishgrid, proposed) is not in references.bib yet.",
+    note: "Morocco and the Canary Islands are not in the grid model. Cross-border lines end at the border; exchange with France and Portugal is set by the market stages. Grid source: Nokandi (2025), Data of the Spanish Electric Power System, Zenodo, doi:10.5281/zenodo.14748878 (CC-BY 4.0). Bib key nokandi2025spanishgrid. In the report: Ch. 3 §3.2, Images/model-grid.pdf (re-export with Save PDF after a change here).",
   },
 ];
 
@@ -329,7 +328,7 @@ const latexOf = F => {
   \\centering
   \\caption[${tex(c.short)}]{${tex(c.text)}}
   \\label{${F.label}}
-  \\includegraphics[width=\\textwidth]{Images/${F.file}.png}
+  \\includegraphics[width=\\textwidth]{Images/${F.file}.pdf}
   \\source{${c.sourceTex || tex(c.source)}}
 \\end{figure}`;
 };
@@ -354,10 +353,11 @@ function renderPanel(F) {
     </div></div>
     <div class="actions">
       <button type="button" class="btn" data-act="png">${ICON_IMG}Save PNG (600 dpi)</button>
+      <button type="button" class="btn" data-act="pdf" title="Opens the print dialog at the figure's exact size: choose 'Save as PDF'. Vector, with the font embedded; this is the file the report uses.">${ICON_IMG}Save PDF (for Overleaf)</button>
       <button type="button" class="btn" data-act="svg">${ICON_IMG}Save SVG</button>
       <button type="button" class="btn" data-act="csv">${ICON_DATA}Download data (CSV)</button>
       <button type="button" class="btn" data-act="tex">${ICON_COPY}Copy LaTeX</button>
-      <span class="fine">The saved image is the map and its legend only; the caption and source go in LaTeX.</span>
+      <span class="fine">The saved file is the map and its legend only; the caption and source go in LaTeX.</span>
     </div>
     <div class="two">
       <div class="box"><h3>LaTeX (report float rules: caption above, source below)</h3><pre class="latex" id="tex-${F.id}"></pre></div>
@@ -394,6 +394,19 @@ function act(F, what, btn) {
   }
   const { svg, W, H } = F.draw(F.opts, true);
   if (what === "svg") { saveBlob(new Blob([svg], { type: "image/svg+xml" }), `${F.file}.svg`); return flash(); }
+  if (what === "pdf") {
+    // print a page exactly the figure's size (pt) from a hidden frame; "Save as PDF" keeps it vector
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    document.body.appendChild(fr);
+    const d = fr.contentDocument;
+    d.open();
+    d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${F.file}</title><style>@page{size:${W}pt ${H.toFixed(2)}pt;margin:0}html,body{margin:0;padding:0;background:#fff}svg{display:block;width:${W}pt;height:${H.toFixed(2)}pt}</style></head><body>${svg}</body></html>`);
+    d.close();
+    const go = () => { fr.contentWindow.focus(); fr.contentWindow.print(); flash(); setTimeout(() => fr.remove(), 60000); };
+    (d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve()).then(() => setTimeout(go, 150));
+    return;
+  }
   // PNG at 600 dpi: the SVG is in pt (1/72 in)
   const k = 600 / 72, img = new Image();
   img.onload = () => {
