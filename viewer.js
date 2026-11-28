@@ -2309,7 +2309,7 @@
     const nd = r.days.length, hourly = nd <= 3, RD = r.redispatch;
     const host = $("rd-charts");
     ["rd-table", "rd-phase-cost", "rd-cost-note", "rd-cost-chart", "rd-cost-phases", "rd-why", "rd-why-note"].forEach(id => { $(id).innerHTML = ""; });
-    $("rd-legend").innerHTML = `<span><i class="sw-line" style="background:${UP_C}"></i>Turned up</span><span><i class="sw-line" style="background:${DOWN_C}"></i>Turned down</span><span style="color:var(--muted)">${hourly ? "MW each hour" : "Energy per day"}</span>`;
+    $("rd-legend").innerHTML = "";
     if (!RD) { host.innerHTML = `<p class="fineprint">This run's package has no redispatch data; publish it again with the current publish_run.py.</p>`; return; }
     const PH = RD.phases && RD.phases.ph1 && RD.phases.rt ? RD.phases : null;
     // totals over the solved hours, as on the 2024 pages
@@ -2318,31 +2318,18 @@
     const G = a => tot(a) / 1000, M = a => tot(a) / 1e6;
     const both = (a, b) => a.map((x, i) => x == null && b[i] == null ? null : (x || 0) + (b[i] || 0));
     const solved = r.status.reduce((a, b) => a + b, 0);
-    const unit = hourly ? "MW" : "GWh/day", agg = a => hourly ? a : dailySum(a, nd);
     const meur = x => x == null ? "–" : nf(x, Math.abs(x) < 10 ? 2 : 1);
     const perMWh = (c, v) => c == null || !v ? "–" : nf(1e6 * c / (1000 * v), 1);
     const cP1 = PH ? M(PH.ph1.cost) : null, cRt = PH ? M(PH.rt.cost) : null;
     const cAll = PH ? cP1 + cRt : (RD.cost ? M(RD.cost) : null);
     const upAll = PH ? G(PH.ph1.up) + G(PH.rt.up) : G(RD.up), dnAll = PH ? G(PH.ph1.down) + G(PH.rt.down) : G(RD.down);
     const kpi = (k, v, s) => `<div class="kpi"><span class="k-label">${k}</span><span class="k-value">${v}</span><span class="k-sub">${s}</span></div>`;
-    const pair = (a, b) => `<div class="rd-pair"><div><h4>${a[1]}</h4><div class="chart" id="${a[0]}"></div></div><div><h4>${b[1]}</h4><div class="chart" id="${b[0]}"></div></div></div>`;
     host.innerHTML = `<div class="kpis" style="margin:4px 0 14px">`
       + kpi(term("Extra cost", "rd_cost"), `${meur(cAll)} M€`, PH ? `phase I/II ${meur(cP1)} · real time ${meur(cRt)} M€` : "at marginal cost × change")
       + kpi("Turned up", `${nf(upAll, 0)} GWh`, `${nf(upAll / Math.max(1, solved) * 24, 1)} GWh per day`)
       + kpi("Turned down", `${nf(dnAll, 0)} GWh`, `${nf(dnAll / Math.max(1, solved) * 24, 1)} GWh per day`)
       + kpi("Extra cost per MWh up", `${perMWh(cAll, upAll)} €`, `over the ${nf(solved, 0)} solved hours`)
-      + `</div>`
-      + `<h4 class="rd-h4">All phases: turned up and turned down</h4><div class="chart" id="rd-all"></div>`
-      + (PH ? `<h4 class="rd-h4">By phase</h4>` + pair(["rd-p1", "Phase I/II (after the day-ahead)"], ["rd-rt", "Real time"]) : "");
-    requestAnimationFrame(() => {
-      // on the phases' own records where the package has them, the measure the costs use
-      const aU = PH ? both(PH.ph1.up, PH.rt.up) : RD.up, aD = PH ? both(PH.ph1.down, PH.rt.down) : RD.down;
-      modelLines($("rd-all"), r, hourly, "Redispatch, turned up and down", unit, [{ name: "Up", values: agg(aU), color: UP_C }, { name: "Down", values: agg(aD), color: DOWN_C }], hourly ? 0 : 1);
-      if (PH) {
-        modelLines($("rd-p1"), r, hourly, "Phase I/II, turned up and down", unit, [{ name: "Up", values: agg(PH.ph1.up), color: UP_C }, { name: "Down", values: agg(PH.ph1.down), color: DOWN_C }], hourly ? 0 : 1);
-        modelLines($("rd-rt"), r, hourly, "Real time, turned up and down", unit, [{ name: "Up", values: agg(PH.rt.up), color: UP_C }, { name: "Down", values: agg(PH.rt.down), color: DOWN_C }], hourly ? 0 : 1);
-      }
-    });
+      + `</div>`;
     // volumes and cost by phase, then by plant type
     const row = (l, u, d, c, cls) => `<tr class="${cls || ""}"><td>${l}</td><td class="num">${nf(u, 0)}</td><td class="num">${nf(d, 0)}</td><td class="num">${meur(c)}</td><td class="num">${perMWh(c, u)}</td></tr>`;
     $("rd-phase-cost").innerHTML = `<div class="tbl-block"><h4 class="tbl-h">Volume and cost by phase</h4>`
