@@ -168,6 +168,8 @@
     const h0 = z[0] * 24, h1 = (z[1] + 1) * 24;
     const sl = a => a.slice(h0, h1);
     const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+    // hourly arrays at any depth (redispatch.phases.ph1.up is three levels down)
+    const deep = v => Array.isArray(v) ? sl(v) : v && typeof v === "object" ? each(v, deep) : v;
     return {
       ...r, offset: z[0], days: r.days.slice(z[0], z[1] + 1),
       price: each(r.price, sl), real_price: sl(r.real_price), status: sl(r.status),
@@ -178,7 +180,7 @@
       traded: r.traded ? each(r.traded, sl) : null,
       setter: r.setter ? { ...r.setter, stages: each(r.setter.stages, st => ({ group: sl(st.group), unit: sl(st.unit) })) } : null,
       exchange: r.exchange ? each(r.exchange, sl) : null,
-      redispatch: r.redispatch ? Object.fromEntries(Object.entries(r.redispatch).map(([k, v]) => [k, Array.isArray(v) ? sl(v) : each(v, sl)])) : null,
+      redispatch: r.redispatch ? deep(r.redispatch) : null,
     };
   }
   function setZoom(a, b) {
