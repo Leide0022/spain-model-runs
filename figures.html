@@ -459,98 +459,64 @@ const GEN_SOURCE_2024 = {
 };
 
 // ================================================================================================
-// Figure: who sets the price, the table of the Market > Price tab (viewer.js renderSetter) in the report's style
-// Data: reference/setter_figure.js, built by tools/build_setter_figure.py
+// Figure: who sets the day-ahead price, model against OMIE (Sec. 5.1): share of hours per type and the mean price in
+// those hours, as two panels of paired bars. Blue = model and grey = OMIE, as in the report's other result figures.
+// Data: reference/setter_figure.js (periods[..].types), built by tools/build_setter_figure.py
 // ================================================================================================
 const SET = window.SETTER_FIGURE || { periods: {} };
 const SET_PERIOD = { novdec: "in November and December 2024", ida: "from the 14th of June to the 31st of December 2024", year: "in 2024" };
-const setOpts = { period: "year", colours: true };
-const setRows = () => SET.periods[setOpts.period].rows;
-// the colours of the Price tab (SETTER_COLOR in viewer.js, light theme)
-const SET_COL = {
-  "Hydro (water value)": "#2a78d6", "CCGT": "#eb6834", "Gas turbine & oil": "#f5b79d", "Coal": "#e34948", "Nuclear": "#4a3aa7",
-  "Wind, solar, run-of-river": "#1baf7a", "CHP group": "#e87ba4", "Imports": "#008300", "Demand bid": "#8f7fd6", "Wind": "#19805b",
-  "Solar, run-of-river": "#f4ca71", "Other renewables": "#a2ddc7", "Pumped storage, generating": "#eda100", "Pumped storage, pumping": "#f5d38a",
-};
-const SET_LABEL = { "Hydro (water value)": "Reservoir hydro", "CCGT": "Gas (CCGT)", "CHP group": "Cogeneration", "Demand bid": "Demand bids" };
-const setName = r => SET_LABEL[r.name] || r.name;
-const setCells = r => [r.share_m, r.share_r].map(v => v ? v.toFixed(1) : "–").concat([r.price_m, r.price_r].map(v => v == null ? "–" : v.toFixed(0)));
+const setOpts = { period: "year" };
+const setTypes = () => (SET.periods[setOpts.period] || { types: [] }).types;
+const SET_BLUE = "#257de0", SET_GREY = "#7d7d7d";
+const setShare = v => v >= 0.05 ? v.toFixed(1) : "0", setPrice = v => v == null ? "–" : v.toFixed(0);
 
 function setSVG(o, forExport) {
-  const rows = setRows(), W = 374.4, PT = 9, ROW = 15, HEAD = 33, H = HEAD + rows.length * ROW + 5;   // 0.8 x text width
-  const cx = [182, 232, 294, 344], out = [];
-  const T = (x, y, str, extra = "") => `<text x="${x}" y="${y}" font-size="${PT}" fill="#111111" ${extra}>${esc(str)}</text>`;
-  const L = (x1, x2, y, w, col = "#111111") => `<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${w}"/>`;
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}pt" height="${H}pt" font-family='${FONT}' role="img" aria-label="Who sets the day-ahead price: share of hours and mean price, model and OMIE">`);
-  if (forExport) out.push(`<defs><style>${fontCSS}</style></defs>`);
-  out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`, L(0, W, 0.6, 0.9));
-  out.push(T((cx[0] + cx[1]) / 2, 12, "Share of hours (%)", `text-anchor="middle"`), T((cx[2] + cx[3]) / 2, 12, "Mean price (EUR/MWh)", `text-anchor="middle"`));
-  out.push(L(cx[0] - 22, cx[1] + 22, 16, 0.4), L(cx[2] - 22, cx[3] + 22, 16, 0.4));
-  out.push(T(0, 27, "Sets the price"), ...cx.map((x, i) => T(x, 27, i % 2 ? "OMIE" : "Model", `text-anchor="middle"`)), L(0, W, HEAD - 1.5, 0.6));
-  rows.forEach((r, i) => {
-    const y = HEAD + i * ROW, yt = y + ROW / 2 + PT * 0.33;
-    if (i) out.push(L(0, W, y, 0.3, "#d5d5d0"));
-    if (o.colours) out.push(`<rect x="0" y="${y + ROW / 2 - 4}" width="8" height="8" rx="1.5" fill="${SET_COL[r.name] || "#8a8880"}"/>`);
-    out.push(T(o.colours ? 13 : 0, yt, setName(r)), ...setCells(r).map((c, j) => T(cx[j], yt, c, `text-anchor="middle"`)));
-  });
-  out.push(L(0, W, HEAD + rows.length * ROW + 1, 0.9), `</svg>`);
-  return { svg: out.join(""), W, H };
-}
-
-// the same by hour of the day: the mean price on top, who sets it below, the model next to OMIE
-const HRS_COL = ["#2a78d6", "#eda100", "#008300", "#8f7fd6", "#eb6834", "#1baf7a", "#a3a19a"];   // SETTER_FIGURE.chart, colours of the Price tab
-const hrsOpts = { period: "year" };
-function hrsSVG(o, forExport) {
-  const D = SET.periods[o.period], names = SET.chart, W = 468, PT = 8;
-  const LEFT = 36, GAP = 16, PW = (W - LEFT - GAP - 4) / 2, bw = PW / 24;
+  const rows = (SET.periods[o.period] || { types: [] }).types;
+  const W = 468, PT = 9, SM = 7.5, LEFT = 80, GAP = 24, RIGHT = 16, PW = (W - LEFT - GAP - RIGHT) / 2;
+  const TOP = 36, ROW = 27, BAR = 9.6, PH = rows.length * ROW, H = TOP + PH + 30;
   const out = [];
-  const T = (x, y, str, extra = "") => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${PT}" fill="#222222" ${extra}>${esc(str)}</text>`;
+  const T = (x, y, str, extra = "", pt = PT, fill = "#222222") => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${pt}" fill="${fill}" ${extra}>${esc(str)}</text>`;
   const line = (x1, x2, y1, y2, col, w) => `<line x1="${x1.toFixed(2)}" x2="${x2.toFixed(2)}" y1="${y1.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${col}" stroke-width="${w}"/>`;
-  // legend: as many rows as it needs, centred
-  const sw = 8, used = names.map((n, i) => i).filter(i => ["m", "r"].some(s => D.share[s].some(h => h[i] > 0)));
-  const rows = [[]]; let rw = 0;
-  for (const i of used) { const w = sw + 3.5 + textW(names[i], PT) + 10; if (rw + w > W && rows.at(-1).length) { rows.push([]); rw = 0; } rows.at(-1).push([i, w]); rw += w; }
-  rows.forEach((R, q) => {
-    let x = (W - R.reduce((a, b) => a + b[1], -10)) / 2; const y = 8 + q * 11;
-    for (const [i, w] of R) { out.push(`<rect x="${x.toFixed(2)}" y="${y - 7}" width="${sw}" height="${sw}" rx="1.2" fill="${HRS_COL[i]}"/>`, T(x + sw + 3.5, y, names[i])); x += w; }
-  });
-  const T1 = rows.length * 11 + 20, PH = 66, T2 = T1 + PH + 14, SH = 104, H = T2 + SH + 25;
-  const top = Math.ceil(Math.max(...D.price.m, ...D.price.r) / 50) * 50;
-  const Y1 = v => T1 + PH * (1 - v / top), Y2 = v => T2 + SH * (1 - v / 100);
-  [["m", "Our model"], ["r", "OMIE (real)"]].forEach(([s, title], pi) => {
-    const x0 = LEFT + pi * (PW + GAP), x1 = x0 + PW;
-    out.push(T((x0 + x1) / 2, T1 - 6, title, `text-anchor="middle" font-weight="700"`));
-    for (let v = 0; v <= top; v += 50) { out.push(line(x0, x1, Y1(v), Y1(v), v ? "#e3e3e3" : "#555555", 0.6)); if (!pi) out.push(T(x0 - 4, Y1(v) + 2.8, String(v), `text-anchor="end"`)); }
-    out.push(`<path d="${D.price[s].map((v, h) => `${h ? "L" : "M"}${(x0 + (h + 0.5) * bw).toFixed(2)},${Y1(v).toFixed(2)}`).join("")}" fill="none" stroke="#222222" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`);
-    D.share[s].forEach((q, h) => {
-      let acc = 0; const x = x0 + h * bw + 0.45;
-      const tip = `${title}, ${String(h).padStart(2, "0")}:00: ${D.price[s][h].toFixed(0)} EUR/MWh; ` + q.map((v, i) => v ? `${names[i]} ${v.toFixed(0)} %` : "").filter(Boolean).join(", ");
-      out.push(`<g><title>${esc(tip)}</title>`);
-      q.forEach((v, i) => { if (v) { const y = Y2(acc + v), hh = Math.max(0.2, Y2(acc) - y - 0.5); out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(bw - 0.9).toFixed(2)}" height="${hh.toFixed(2)}" fill="${HRS_COL[i]}"/>`); acc += v; } });
-      out.push(`<rect x="${(x0 + h * bw).toFixed(2)}" y="${T1}" width="${bw.toFixed(2)}" height="${(T2 + SH - T1).toFixed(2)}" fill="#ffffff" fill-opacity="0"/></g>`);
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}pt" height="${H}pt" font-family='${FONT}' role="img" aria-label="Who sets the day-ahead price: share of hours and mean price in those hours, model and OMIE">`);
+  if (forExport) out.push(`<defs><style>${fontCSS}</style></defs>`);
+  out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`);
+  // legend, centred over the two panels
+  const leg = [["Model", SET_BLUE], ["OMIE", SET_GREY]], sw = 9, lw = leg.map(([n]) => sw + 4 + textW(n, SM)), lgap = 18;
+  let lx = LEFT + (W - LEFT - RIGHT - lw.reduce((a, b) => a + b, lgap * (leg.length - 1))) / 2;
+  leg.forEach(([n, col], i) => { out.push(`<rect x="${lx.toFixed(2)}" y="3" width="${sw}" height="7" fill="${col}"/>`, T(lx + sw + 4, 9.6, n, "", SM)); lx += lw[i] + lgap; });
+  const panels = [
+    { title: "(a) Share of hours", unit: "% of hours", get: (r, s) => r["share_" + s], fmt: setShare, step: m => m > 60 ? 20 : 10 },
+    { title: "(b) Mean price in those hours", unit: "EUR/MWh", get: (r, s) => r["price_" + s], fmt: setPrice, step: m => m > 150 ? 50 : 25 },
+  ];
+  panels.forEach((P, pi) => {
+    const x0 = LEFT + pi * (PW + GAP), max = Math.max(1, ...rows.flatMap(r => [P.get(r, "m") || 0, P.get(r, "r") || 0])), top = max * 1.15, step = P.step(max);
+    const X = v => x0 + PW * v / top;
+    out.push(T(x0, TOP - 9, P.title));
+    for (let v = 0; v <= top; v += step) { if (v) out.push(line(X(v), X(v), TOP, TOP + PH, "#e3e3e3", 0.6)); out.push(T(X(v), TOP + PH + 10.5, String(v), `text-anchor="middle"`, 8, "#444444")); }
+    rows.forEach((r, i) => {
+      const yc = TOP + (i + 0.5) * ROW;
+      if (!pi) out.push(T(LEFT - 7, yc + PT * 0.32, r.name, `text-anchor="end"`));
+      out.push(`<g><title>${esc(`${r.name}: sets the price in ${setShare(r.share_m)} % of the hours in the model and ${setShare(r.share_r)} % at OMIE; mean price in those hours ${setPrice(r.price_m)} and ${setPrice(r.price_r)} EUR/MWh`)}</title>`);
+      [["m", SET_BLUE, yc - BAR - 0.3], ["r", SET_GREY, yc + 0.3]].forEach(([s, col, y]) => {
+        const v = P.get(r, s), w = v ? X(v) - x0 : 0;
+        if (w > 0) out.push(`<rect x="${x0.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${BAR}" fill="${col}"/>`);
+        out.push(T(x0 + w + 3, y + BAR / 2 + SM * 0.33, P.fmt(v), "", SM));
+      });
+      out.push(`<rect x="${x0.toFixed(2)}" y="${(yc - ROW / 2).toFixed(2)}" width="${PW.toFixed(2)}" height="${ROW}" fill="#ffffff" fill-opacity="0"/></g>`);
     });
-    if (!pi) for (const v of [0, 50, 100]) out.push(T(x0 - 4, Y2(v) + 2.8, String(v), `text-anchor="end"`));
-    out.push(line(x0, x1, T2 + SH, T2 + SH, "#555555", 0.6));
-    for (const h of [0, 6, 12, 18, 23]) out.push(T(x0 + (h + 0.5) * bw, T2 + SH + 10, String(h).padStart(2, "0"), `text-anchor="middle"`));
-    out.push(T((x0 + x1) / 2, H - 3, "Hour of day", `text-anchor="middle"`));
+    out.push(line(x0, x0, TOP, TOP + PH, "#555555", 0.7), line(x0, x0 + PW, TOP + PH, TOP + PH, "#555555", 0.7));
+    out.push(T(x0 + PW / 2, H - 4, P.unit, `text-anchor="middle"`));
   });
-  const V = (y, str) => `<text transform="translate(8 ${y}) rotate(-90)" font-size="${PT}" fill="#222222" text-anchor="middle">${esc(str)}</text>`;
-  out.push(V(T1 + PH / 2, "EUR/MWh"), V(T2 + SH / 2, "Sets the price (%)"), `</svg>`);
-  const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}pt" height="${H}pt" font-family='${FONT}' role="img" aria-label="Mean day-ahead price and who sets it, by hour of the day, model and OMIE">`
-    + (forExport ? `<defs><style>${fontCSS}</style></defs>` : "") + `<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`;
-  return { svg: head + out.join(""), W, H };
-}
-function hrsCSV() {
-  const L = [["period", "side", "hour", "mean price (EUR/MWh)", ...SET.chart.map(n => n + " (% of hours)")].join(",")];
-  for (const [k, p] of Object.entries(SET.periods)) for (const s of ["m", "r"]) p.share[s].forEach((q, h) => L.push([k, s === "m" ? "model" : "OMIE", h, p.price[s][h], ...q].join(",")));
-  return L.join("\n");
+  out.push(`</svg>`);
+  return { svg: out.join(""), W, H };
 }
 
 function setCSV() {
   const L = ["period,from,to,sets the price,share of hours model (%),share of hours OMIE (%),mean price model (EUR/MWh),mean price OMIE (EUR/MWh)"];
-  for (const [k, p] of Object.entries(SET.periods)) for (const r of p.rows) L.push([k, p.from, p.to, `"${setName(r)}"`, r.share_m, r.share_r, r.price_m ?? "", r.price_r ?? ""].join(","));
+  for (const [k, p] of Object.entries(SET.periods)) for (const r of p.types) L.push([k, p.from, p.to, `"${r.name}"`, r.share_m, r.share_r, r.price_m ?? "", r.price_r ?? ""].join(","));
   return L.join("\n");
 }
+const setSum = (names, s) => setTypes().filter(r => names.includes(r.name)).reduce((a, r) => a + r["share_" + s], 0).toFixed(1);
 
 // ================================================================================================
 // Figure registry: add a figure by adding an entry here
@@ -615,50 +581,25 @@ const FIGS = [
     note: "Batteries are not drawn: the published 2035 runs predate the battery setting. Import nodes are off by default. Coal in 2035 is EMPIRE's fixed input schedule (EMPIRE cannot retire plants; see empire-2035-scenarios in the vault).",
   },
   {
-    id: "setter", tab: "Who sets the price: table", file: "res-price-setters-2024", label: "tab:res-price-setters",
-    title: "Who sets the price",
-    lead: "The same table as in the Market → Price tab: how often each type sets the day-ahead price, and the mean price when it does.",
-    opts: setOpts, draw: setSVG, csv: setCSV, texWidth: () => "width=0.8\\textwidth",
+    id: "setter", tab: "Who sets the price", file: "res-price-setters-2024", label: "fig:res-price-setters-2024",
+    title: "Who sets the day-ahead price",
+    lead: "Our model next to OMIE, day-ahead market: how often each type of unit sets the price, and the mean price in the hours it does. For Sec. 5.1, next to the paragraph on price setters.",
+    opts: setOpts, draw: setSVG, csv: setCSV, texWidth: () => "width=\\textwidth",
     caption: () => ({
-      short: "Who sets the day-ahead price in the 2024 run and at OMIE",
-      text: `Share of hours in which each type sets the day-ahead price ${SET_PERIOD[setOpts.period]}, and the mean price in those hours, in the 2024 run and at OMIE.`,
-      source: "Compiled by the authors from the 2024 run and OMIE's unit bids and day-ahead prices.",
-    }),
-    // a table in the report, not a picture of one
-    latex: c => `\\begin{table}[H]
-\\centering
-\\caption[${c.short}]{${c.text}}
-\\label{tab:res-price-setters}
-\\begin{tabular}{lcccc}
-\\toprule
- & \\multicolumn{2}{c}{Share of hours (\\%)} & \\multicolumn{2}{c}{Mean price (EUR/MWh)} \\\\
-Sets the price & Model & OMIE & Model & OMIE \\\\
-\\midrule
-${setRows().map(r => [setName(r), ...setCells(r).map(x => x.replace("–", "--"))].join(" & ") + " \\\\").join("\n\\rowline\n")}
-\\bottomrule
-\\end{tabular}
-\\source{${c.source}}
-\\end{table}`,
-    controls: [
-      { lbl: "Period", seg: "period", choices: [["year", "Full year"], ["ida", "14 June–31 December"], ["novdec", "November–December"]] },
-      { lbl: "Show", items: [["colours", "Colours"]] },
-    ],
-    facts: () => [["Types shown", setRows().length]],
-    note: "Types that set the price in less than 1 % of the hours are left out. The LaTeX block is a real table, so the report needs no image file. Rebuild the data with tools/build_setter_figure.py.",
-  },
-  {
-    id: "setter-hours", tab: "Who sets the price: chart", file: "res-price-setters-by-hour", label: "fig:res-price-setters-by-hour",
-    title: "Who sets the price through the day",
-    lead: "Top: the mean day-ahead price in each hour of the day. Bottom: which plants set it. Hover for the numbers.",
-    opts: hrsOpts, draw: hrsSVG, csv: hrsCSV, texWidth: () => "width=\\textwidth",
-    caption: () => ({
-      short: "Who sets the day-ahead price through the day",
-      text: `Mean day-ahead price in each hour of the day ${SET_PERIOD[hrsOpts.period]} (top) and the share of days on which each type sets it (bottom), in the 2024 run and at OMIE.`,
+      short: "Types of unit that set the day-ahead price in the 2024 run and at OMIE",
+      text: `Types of unit that set the day-ahead price in the 2024 run and at OMIE ${SET_PERIOD[setOpts.period]}. (a) Share of hours in which each type sets the price. (b) Mean day-ahead price in those hours. Pumped storage counts generating and pumping. Wind and solar include run-of-river hydro. Other is mainly nuclear and cogeneration. Imports and demand bids never set the model's price, so they have no mean price in the model (–).`,
       source: "Compiled by the authors from the 2024 run and OMIE's unit bids and day-ahead prices.",
     }),
     controls: [{ lbl: "Period", seg: "period", choices: [["year", "Full year"], ["ida", "14 June–31 December"], ["novdec", "November–December"]] }],
-    facts: () => ["m", "r"].map(s => { const p = SET.periods[hrsOpts.period].price[s]; return [`${s === "m" ? "Our model" : "OMIE"}: lowest and highest hourly mean, EUR/MWh`, `${Math.min(...p).toFixed(0)} – ${Math.max(...p).toFixed(0)}`]; }),
-    note: "Pumped storage counts both generating and pumping. Wind and solar includes run-of-river. Same data and colours as the Price tab.",
+    facts: () => {
+      const p = SET.periods[setOpts.period], hy = ["Reservoir hydro", "Pumped storage"], ex = ["Imports", "Demand bids"];
+      return [["Model (2024 run)", "", SET_BLUE], ["OMIE", "", SET_GREY],
+        ["Hours with a price setter, model / OMIE", `${nf(p.hours.m)} / ${nf(p.hours.r)}`],
+        ["Reservoir hydro and pumped storage together, % of hours, model / OMIE", `${setSum(hy, "m")} / ${setSum(hy, "r")}`],
+        ["Imports and demand bids together, % of hours, model / OMIE", `${setSum(ex, "m")} / ${setSum(ex, "r")}`],
+        ["Mean day-ahead price over these hours, EUR/MWh, model / OMIE", `${p.mean.m.toFixed(1)} / ${p.mean.r.toFixed(1)}`]];
+    },
+    note: "Requested by Lars Erik for Sec. 5.1 (3 Dec): the model's reservoir hydro and pumped storage set the price more often than at OMIE, and at a lower price. The seven types join the groups of the Market → Price tab; Other is every group not named. The report uses the full year. Rebuild the data with tools/build_setter_figure.py. This figure replaces the two drafts of commit 8aa4d27 (a table, and a chart by hour of the day).",
   },
 ];
 // ---------- panels ----------
@@ -668,8 +609,7 @@ const ICON_COPY = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="
 
 const latexOf = F => {
   const c = F.caption();
-  if (F.latex) return F.latex(c);
-  const tex = s => s.replace(/\u00a0/g, "~").replace(/%/g, "\\%").replace(/&/g, "\\&").replace(/_/g, "\\_");
+  const tex = s => s.replace(/\u00a0/g, "~").replace(/–/g, "--").replace(/%/g, "\\%").replace(/&/g, "\\&").replace(/_/g, "\\_");
   return `\\begin{figure}[htbp]
   \\centering
   \\caption[${tex(c.short)}]{${tex(c.text)}}
