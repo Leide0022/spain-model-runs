@@ -2,6 +2,678 @@
 window.RUN_MANIFEST = [
  {
   "schema": 1,
+  "id": "2024-final-active",
+  "name": "2024 Active, final rerun",
+  "note": "2024 final rerun on branch rerun-fixes: reactive cap for started units, loss share 0.0222, battery and waste bids, coal start fuel before tax and mark-up, phase 2 buy-back rule from REE 2023-2024 offers. Active trading: ID2, ID3 and CID take part in full. Commit 51aac32 , 366 days, weeks in order.",
+  "published": "2026-12-02T11:03:23+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-31",
+  "n_days": 366,
+  "ac_solved": 8774,
+  "ac_total": 8784,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 46.6,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "rerun-fixes",
+   "commit": "51aac32",
+   "commit_message": "solstorm_final_runs.sh: 2024 prices phase II buy-backs with the 2035 offer rule (--offer-rule), like the upward bids; was REE's recorded offers (decision 30 Nov)",
+   "uncommitted_files": [
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-30 18:50:36",
+   "finished": "2026-12-01 20:06:16",
+   "runtime_min": 1515.7,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "2024",
+   "reconstructed": false
+  },
+  "features": {
+   "res": "offered",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": true,
+   "pumping": true,
+   "pump_limits": true,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": false,
+   "participation": "active",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
+  "id": "2024-final-partial",
+  "name": "2024 Partial, final rerun",
+  "note": "2024 final rerun on branch rerun-fixes: reactive cap for started units, loss share 0.0222, battery and waste bids, coal start fuel before tax and mark-up, phase 2 buy-back rule from REE 2023-2024 offers. Partial trading: ID2, ID3 and CID trade the shares measured from REE 2024 schedules, the rest goes to balancing. Commit 51aac32 , 366 days, weeks in order.",
+  "published": "2026-12-02T11:03:10+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-31",
+  "n_days": 366,
+  "ac_solved": 8770,
+  "ac_total": 8784,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 46.7,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "rerun-fixes",
+   "commit": "51aac32",
+   "commit_message": "solstorm_final_runs.sh: 2024 prices phase II buy-backs with the 2035 offer rule (--offer-rule), like the upward bids; was REE's recorded offers (decision 30 Nov)",
+   "uncommitted_files": [
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-30 18:51:05",
+   "finished": "2026-12-01 20:29:30",
+   "runtime_min": 1538.4,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "2024",
+   "reconstructed": false
+  },
+  "features": {
+   "res": "offered",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": true,
+   "pumping": true,
+   "pump_limits": true,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": false,
+   "participation": "measured_all",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
+  "id": "2024-final-passive",
+  "name": "2024 Passive, final rerun",
+  "note": "2024 final rerun on branch rerun-fixes: reactive cap for started units, loss share 0.0222, battery and waste bids, coal start fuel before tax and mark-up, phase 2 buy-back rule from REE 2023-2024 offers. Passive trading: no re-trading after the day-ahead (every forecast change goes to balancing). Commit 51aac32 , 366 days, weeks in order.",
+  "published": "2026-12-02T11:02:25+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-31",
+  "n_days": 366,
+  "ac_solved": 8774,
+  "ac_total": 8784,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 46.8,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "rerun-fixes",
+   "commit": "51aac32",
+   "commit_message": "solstorm_final_runs.sh: 2024 prices phase II buy-backs with the 2035 offer rule (--offer-rule), like the upward bids; was REE's recorded offers (decision 30 Nov)",
+   "uncommitted_files": [
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-30 18:51:29",
+   "finished": "2026-12-01 20:15:09",
+   "runtime_min": 1523.7,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "2024",
+   "reconstructed": false
+  },
+  "features": {
+   "res": "offered",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": true,
+   "pumping": true,
+   "pump_limits": true,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": false,
+   "participation": "passive",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
+  "id": "2035-necp-partial-rules",
+  "name": "2035 NECP Partial + REE-way redispatch, rules, biomass down",
+  "note": "2035 NECP system with batteries, NTC from ntc35necp. Partial trading: ID2, ID3 and CID trade the shares measured from REE 2024 schedules, the rest goes to balancing. REE-way redispatch with the 2024 rules; biomass may also be turned down (P.O. 3.2 §6.1). Commit 407a2b6, 52 weeks in order.",
+  "published": "2026-11-28T10:10:50+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-29",
+  "n_days": 364,
+  "ac_solved": 8540,
+  "ac_total": 8736,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 51.8,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "passive-hold-carryover",
+   "commit": "407a2b6",
+   "commit_message": "2035 runs: biomass may be turned down in the redispatch (--biomass-down, P.O. 3.2 §6.1)",
+   "uncommitted_files": [
+    "Data/Bus_Data.csv",
+    "Data/lines.csv",
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-23 19:09:12",
+   "finished": "2026-11-27 21:12:17",
+   "runtime_min": 5883.1,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "NECPEssentials",
+   "reconstructed": false
+  },
+  "scenario": {
+   "label": "NECPEssentials",
+   "period": 3,
+   "weather_years": [
+    2015
+   ]
+  },
+  "features": {
+   "res": "accepted",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": false,
+   "pumping": false,
+   "pump_limits": false,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": {
+    "eff": 0.85,
+    "wear": 10.0,
+    "soc": [
+     0.0,
+     1.0
+    ]
+   },
+   "participation": "measured_all",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
+  "id": "2035-necp-active-rules",
+  "name": "2035 NECP Active + REE-way redispatch, rules, biomass down",
+  "note": "2035 NECP system with batteries, NTC from ntc35necp. Active trading: ID2, ID3 and CID take part in full. REE-way redispatch with the 2024 rules; biomass may also be turned down (P.O. 3.2 §6.1). Commit 407a2b6, 52 weeks in order.",
+  "published": "2026-11-28T10:10:43+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-29",
+  "n_days": 364,
+  "ac_solved": 8539,
+  "ac_total": 8736,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 50.6,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "passive-hold-carryover",
+   "commit": "407a2b6",
+   "commit_message": "2035 runs: biomass may be turned down in the redispatch (--biomass-down, P.O. 3.2 §6.1)",
+   "uncommitted_files": [
+    "Data/Bus_Data.csv",
+    "Data/lines.csv",
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-23 19:08:31",
+   "finished": "2026-11-28 00:23:58",
+   "runtime_min": 6075.4,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "NECPEssentials",
+   "reconstructed": false
+  },
+  "scenario": {
+   "label": "NECPEssentials",
+   "period": 3,
+   "weather_years": [
+    2015
+   ]
+  },
+  "features": {
+   "res": "accepted",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": false,
+   "pumping": false,
+   "pump_limits": false,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": {
+    "eff": 0.85,
+    "wear": 10.0,
+    "soc": [
+     0.0,
+     1.0
+    ]
+   },
+   "participation": "active",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
+  "id": "2035-necp-passive-rules",
+  "name": "2035 NECP Passive + REE-way redispatch, rules, biomass down",
+  "note": "2035 NECP system with batteries, NTC from ntc35necp. Passive trading: no re-trading after the day-ahead (ID2, ID3 and CID hold the previous schedule and repeat its price; every forecast change goes to balancing). REE-way redispatch with the 2024 rules; biomass may also be turned down (P.O. 3.2 §6.1). Commit 407a2b6, 52 weeks in order.",
+  "published": "2026-11-28T10:10:27+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-29",
+  "n_days": 364,
+  "ac_solved": 8541,
+  "ac_total": 8736,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 52.4,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "passive-hold-carryover",
+   "commit": "407a2b6",
+   "commit_message": "2035 runs: biomass may be turned down in the redispatch (--biomass-down, P.O. 3.2 §6.1)",
+   "uncommitted_files": [
+    "Data/Bus_Data.csv",
+    "Data/lines.csv",
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-23 19:09:44",
+   "finished": "2026-11-26 09:11:00",
+   "runtime_min": 3721.3,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "NECPEssentials",
+   "reconstructed": false
+  },
+  "scenario": {
+   "label": "NECPEssentials",
+   "period": 3,
+   "weather_years": [
+    2015
+   ]
+  },
+  "features": {
+   "res": "accepted",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": false,
+   "pumping": false,
+   "pump_limits": false,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": {
+    "eff": 0.85,
+    "wear": 10.0,
+    "soc": [
+     0.0,
+     1.0
+    ]
+   },
+   "participation": "passive",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
+  "id": "2035-trinity-active-rules",
+  "name": "2035 Trinity Active + REE-way redispatch, rules, biomass down",
+  "note": "2035 Trinity system with batteries, NTC from ntc35trinity. Active trading: ID2, ID3 and CID take part in full. REE-way redispatch with the 2024 rules; biomass may also be turned down (P.O. 3.2 §6.1). Commit 407a2b6, 52 weeks in order.",
+  "published": "2026-11-28T10:06:04+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-29",
+  "n_days": 364,
+  "ac_solved": 8702,
+  "ac_total": 8736,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 49.7,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "passive-hold-carryover",
+   "commit": "407a2b6",
+   "commit_message": "2035 runs: biomass may be turned down in the redispatch (--biomass-down, P.O. 3.2 §6.1)",
+   "uncommitted_files": [
+    "Data/Bus_Data.csv",
+    "Data/lines.csv",
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-23 19:06:03",
+   "finished": "2026-11-26 00:59:30",
+   "runtime_min": 3233.4,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "Trinity",
+   "reconstructed": false
+  },
+  "scenario": {
+   "label": "Trinity",
+   "period": 3,
+   "weather_years": [
+    2015
+   ]
+  },
+  "features": {
+   "res": "accepted",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": false,
+   "pumping": false,
+   "pump_limits": false,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": {
+    "eff": 0.85,
+    "wear": 10.0,
+    "soc": [
+     0.0,
+     1.0
+    ]
+   },
+   "participation": "active",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
+  "id": "2035-trinity-partial-rules",
+  "name": "2035 Trinity Partial + REE-way redispatch, rules, biomass down",
+  "note": "2035 Trinity system with batteries, NTC from ntc35trinity. Partial trading: ID2, ID3 and CID trade the shares measured from REE 2024 schedules, the rest goes to balancing. REE-way redispatch with the 2024 rules; biomass may also be turned down (P.O. 3.2 §6.1). Commit 407a2b6, 52 weeks in order.",
+  "published": "2026-11-28T10:04:44+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-29",
+  "n_days": 364,
+  "ac_solved": 8706,
+  "ac_total": 8736,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 50.4,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "passive-hold-carryover",
+   "commit": "407a2b6",
+   "commit_message": "2035 runs: biomass may be turned down in the redispatch (--biomass-down, P.O. 3.2 §6.1)",
+   "uncommitted_files": [
+    "Data/Bus_Data.csv",
+    "Data/lines.csv",
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-23 19:06:51",
+   "finished": "2026-11-25 22:05:22",
+   "runtime_min": 3058.5,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "Trinity",
+   "reconstructed": false
+  },
+  "scenario": {
+   "label": "Trinity",
+   "period": 3,
+   "weather_years": [
+    2015
+   ]
+  },
+  "features": {
+   "res": "accepted",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": false,
+   "pumping": false,
+   "pump_limits": false,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": {
+    "eff": 0.85,
+    "wear": 10.0,
+    "soc": [
+     0.0,
+     1.0
+    ]
+   },
+   "participation": "measured_all",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
+  "id": "2035-trinity-passive-rules",
+  "name": "2035 Trinity Passive + REE-way redispatch, rules, biomass down",
+  "note": "2035 Trinity system with batteries, NTC from ntc35trinity. Passive trading: no re-trading after the day-ahead (ID2, ID3 and CID hold the previous schedule and repeat its price; every forecast change goes to balancing). REE-way redispatch with the 2024 rules; biomass may also be turned down (P.O. 3.2 §6.1). Commit 407a2b6, 52 weeks in order.",
+  "published": "2026-11-28T10:04:08+01:00",
+  "published_by": "magnusberard",
+  "first_day": "2024-01-01",
+  "last_day": "2024-12-29",
+  "n_days": 364,
+  "ac_solved": 8703,
+  "ac_total": 8736,
+  "months": [
+   "2024-01",
+   "2024-02",
+   "2024-03",
+   "2024-04",
+   "2024-05",
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12"
+  ],
+  "size_mb": 51.1,
+  "info": {
+   "ran_by": "magnusberard",
+   "branch": "passive-hold-carryover",
+   "commit": "407a2b6",
+   "commit_message": "2035 runs: biomass may be turned down in the redispatch (--biomass-down, P.O. 3.2 §6.1)",
+   "uncommitted_files": [
+    "Data/Bus_Data.csv",
+    "Data/lines.csv",
+    "Manifest.toml",
+    "Project.toml",
+    "scripts/run_reinforcement.sh",
+    "scripts/run_reinforcement_diag.sh",
+    "scripts/solstorm_env.sh"
+   ],
+   "started": "2026-11-23 19:09:10",
+   "finished": "2026-11-28 03:53:55",
+   "runtime_min": 6284.8,
+   "power_flow": "AC",
+   "linear_solver": "ma57",
+   "label": "Trinity",
+   "reconstructed": false
+  },
+  "scenario": {
+   "label": "Trinity",
+   "period": 3,
+   "weather_years": [
+    2015
+   ]
+  },
+  "features": {
+   "res": "accepted",
+   "xb": true,
+   "gas": true,
+   "markup": true,
+   "hydro": false,
+   "pumping": false,
+   "pump_limits": false,
+   "hydro_topup": true,
+   "intraday_starts": true,
+   "bess": {
+    "eff": 0.85,
+    "wear": 10.0,
+    "soc": [
+     0.0,
+     1.0
+    ]
+   },
+   "participation": "passive",
+   "balancing": "qualified",
+   "rd": "ree",
+   "chain": "day"
+  }
+ },
+ {
+  "schema": 1,
   "id": "2024-ree-passive-rules",
   "name": "2024 Passive + REE-way redispatch, rules, passive hold",
   "note": "As 2024 Active + REE-way redispatch (rules), with Passive trading: no re-trading after the day-ahead (ID2, ID3 and CID hold the previous schedule and repeat its price; every forecast change goes to balancing). Rerun 15 Nov with the hold carry-over fix (f981d3a: a held stage carries phase I units into the next day). Branch passive-hold-carryover f8d64a0, 366 days, weeks in order.",

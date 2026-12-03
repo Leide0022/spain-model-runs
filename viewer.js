@@ -168,6 +168,8 @@
     const h0 = z[0] * 24, h1 = (z[1] + 1) * 24;
     const sl = a => a.slice(h0, h1);
     const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+    // hourly arrays at any depth (redispatch.phases.ph1.up is three levels down)
+    const deep = v => Array.isArray(v) ? sl(v) : v && typeof v === "object" ? each(v, deep) : v;
     return {
       ...r, offset: z[0], days: r.days.slice(z[0], z[1] + 1),
       price: each(r.price, sl), real_price: sl(r.real_price), status: sl(r.status),
@@ -178,7 +180,7 @@
       traded: r.traded ? each(r.traded, sl) : null,
       setter: r.setter ? { ...r.setter, stages: each(r.setter.stages, st => ({ group: sl(st.group), unit: sl(st.unit) })) } : null,
       exchange: r.exchange ? each(r.exchange, sl) : null,
-      redispatch: r.redispatch ? Object.fromEntries(Object.entries(r.redispatch).map(([k, v]) => [k, Array.isArray(v) ? sl(v) : each(v, sl)])) : null,
+      redispatch: r.redispatch ? deep(r.redispatch) : null,
     };
   }
   function setZoom(a, b) {
@@ -855,7 +857,9 @@
       gk => { const g = GROUPS.find(x => x[0] === gk); pickTab(g[2].includes(state.lastTab[gk]) ? state.lastTab[gk] : g[2][0]); }, "grp-");
     const sub = cur[2].filter(k => !(scen && k === "esios"));
     if (sub.length > 1) row("tab-sub", cur[1], sub.map(k => [k, TABS.find(t => t[0] === k)[1]]), state.tab, pickTab, "tab-");
-    document.querySelectorAll("[data-tabs]").forEach(el => { el.hidden = !el.dataset.tabs.split(" ").includes(state.tab) || (scen && el.hasAttribute("data-real")); });
+    document.querySelectorAll("[data-tabs]").forEach(el => { el.hidden = !el.dataset.tabs.split(" ").includes(state.tab) || (scen && el.hasAttribute("data-real") && !el.hasAttribute("data-scen")); });
+    // parts of a section that only make sense next to real data (scenario runs show the section without them)
+    document.querySelectorAll("[data-noscen]").forEach(el => { el.hidden = scen; });
   }
   function pickTab(key) {
     if (key === state.tab) return;
@@ -2161,7 +2165,10 @@
 
   // ---------- balancing: the model's BAL stage next to REE's balancing markets (e·sios) ----------
   function renderBalancing(r) {
-    if ($("sec-bal").hidden || !window.ESIOS) return;
+    if ($("sec-bal").hidden) return;
+    setScenHead("sec-bal", !!r.scenario);
+    if (r.scenario) return renderBalancingModel(r);
+    if (!window.ESIOS) return;
     const nd = r.days.length, hourly = nd <= 3, E = k => esiosFor(r, k);
     const agg = a => hourly ? a : dailyMean(a, nd);
     // REE in one number per hour, like the model's one BAL price: the volume-weighted mean price of all
@@ -2267,9 +2274,150 @@
     requestAnimationFrame(() => { draw("bal-up", "Balancing up, REE vs model", rUp, B.up); draw("bal-down", "Balancing down, REE vs model", rDn, B.down); });
   }
 
+  // ---------- scenario runs (2035): the redispatch and balancing sections with the model alone ----------
+  // A scenario run carries 2024 calendar dates but no real data, so REE's e·sios series must not sit next to it;
+  // these show the model's own volumes and costs in the same sections, on the same measures as the 2024 pages.
+  const SCEN_HEAD = {
+    "sec-rd": ["Redispatch: what the grid stage turned up and down",
+      "The model's redispatch alone: a scenario run has no real data to compare with. Phase I/II acts on the day-ahead programme for grid security (with phase II rebalancing), real time on the model's balancing schedule. The cost is the extra cost over the market as REE settles it (P.O. 14.4): what is paid for energy turned up minus the energy's value at the day-ahead price, start-ups included, with the model's bids."],
+    "sec-bal": ["Balancing: the model's BAL stage",
+      "The model's balancing stage alone: a scenario run has no real data to compare with. It covers the forecast change after the continuous intraday market (load − wind − solar) at one balancing price per hour, the cost of its last MW."],
+  };
+  function setScenHead(id, scen) {
+    const sec = $(id), h = sec.querySelector(".sec-head h3"), p = sec.querySelector(".sec-head p");
+    if (!h.dataset.orig) { h.dataset.orig = h.innerHTML; p.dataset.orig = p.innerHTML; }
+    h.innerHTML = scen ? esc(SCEN_HEAD[id][0]) : h.dataset.orig;
+    p.innerHTML = scen ? esc(SCEN_HEAD[id][1]) : p.dataset.orig;
+    // other text in the section that names REE: data-scen-text holds the scenario wording
+    sec.querySelectorAll("[data-scen-text]").forEach(el => {
+      if (el.dataset.orig == null) el.dataset.orig = el.innerHTML;
+      el.innerHTML = scen ? esc(el.dataset.scenText) : el.dataset.orig;
+    });
+  }
+  const UP_C = "var(--model)", DOWN_C = "var(--cat-2)";
+  function modelLines(el, r, hourly, label, unit, series, digits) {
+    lineChart(el, {
+      n: series[0].values.length, height: 230, yTicks: 4, yUnit: unit, label, endLabels: true,
+      xTicks: dayTicks(r.days, hourly, el.clientWidth - 110), onZoom: (a, b) => zoomFromChart(a, b, hourly),
+      series: series.map(s => ({ width: 2, ...s })),
+      tooltip: i => `<b>${hourly ? dayLabel(r.days[Math.floor(i / 24)]) + ", " + hh(i % 24) : dayLabel(r.days[i])}</b>`
+        + series.map(s => `<div class="row"><i class="sw-line" style="background:${s.color}"></i>${s.name}<span class="v">${nf(s.values[i], digits)} ${unit}</span></div>`).join(""),
+    });
+  }
+
+  function renderRedispatchModel(r) {
+    const nd = r.days.length, hourly = nd <= 3, RD = r.redispatch;
+    const host = $("rd-charts");
+    ["rd-table", "rd-phase-cost", "rd-cost-note", "rd-cost-chart", "rd-cost-phases", "rd-why", "rd-why-note"].forEach(id => { $(id).innerHTML = ""; });
+    $("rd-legend").innerHTML = `<span><i class="sw-line" style="background:${UP_C}"></i>Turned up</span><span><i class="sw-line" style="background:${DOWN_C}"></i>Turned down</span><span style="color:var(--muted)">${hourly ? "MW each hour" : "Energy per day"}</span>`;
+    if (!RD) { host.innerHTML = `<p class="fineprint">This run's package has no redispatch data; publish it again with the current publish_run.py.</p>`; return; }
+    const PH = RD.phases && RD.phases.ph1 && RD.phases.rt ? RD.phases : null;
+    // totals over the solved hours, as on the 2024 pages
+    const ok = i => r.status[i] === 1;
+    const tot = a => a ? a.reduce((s, x, i) => s + (ok(i) ? (x || 0) : 0), 0) : 0;
+    const G = a => tot(a) / 1000, M = a => tot(a) / 1e6;
+    const both = (a, b) => a.map((x, i) => x == null && b[i] == null ? null : (x || 0) + (b[i] || 0));
+    const solved = r.status.reduce((a, b) => a + b, 0);
+    const unit = hourly ? "MW" : "GWh/day", agg = a => hourly ? a : dailySum(a, nd);
+    const meur = x => x == null ? "–" : nf(x, Math.abs(x) < 10 ? 2 : 1);
+    const perMWh = (c, v) => c == null || !v ? "–" : nf(1e6 * c / (1000 * v), 1);
+    const cP1 = PH ? M(PH.ph1.cost) : null, cRt = PH ? M(PH.rt.cost) : null;
+    const cAll = PH ? cP1 + cRt : (RD.cost ? M(RD.cost) : null);
+    const upAll = PH ? G(PH.ph1.up) + G(PH.rt.up) : G(RD.up), dnAll = PH ? G(PH.ph1.down) + G(PH.rt.down) : G(RD.down);
+    const kpi = (k, v, s) => `<div class="kpi"><span class="k-label">${k}</span><span class="k-value">${v}</span><span class="k-sub">${s}</span></div>`;
+    const pair = (a, b) => `<div class="rd-pair"><div><h4>${a[1]}</h4><div class="chart" id="${a[0]}"></div></div><div><h4>${b[1]}</h4><div class="chart" id="${b[0]}"></div></div></div>`;
+    host.innerHTML = `<div class="kpis" style="margin:4px 0 14px">`
+      + kpi(term("Extra cost", "rd_cost"), `${meur(cAll)} M€`, PH ? `phase I/II ${meur(cP1)} · real time ${meur(cRt)} M€` : "at marginal cost × change")
+      + kpi("Turned up", `${nf(upAll, 0)} GWh`, `${nf(upAll / Math.max(1, solved) * 24, 1)} GWh per day`)
+      + kpi("Turned down", `${nf(dnAll, 0)} GWh`, `${nf(dnAll / Math.max(1, solved) * 24, 1)} GWh per day`)
+      + kpi("Extra cost per MWh up", `${perMWh(cAll, upAll)} €`, `over the ${nf(solved, 0)} solved hours`)
+      + `</div>`
+      + `<h4 class="rd-h4">All phases: turned up and turned down</h4><div class="chart" id="rd-all"></div>`
+      + (PH ? `<h4 class="rd-h4">By phase</h4>` + pair(["rd-p1", "Phase I/II (after the day-ahead)"], ["rd-rt", "Real time"]) : "");
+    requestAnimationFrame(() => {
+      // on the phases' own records where the package has them, the measure the costs use
+      const aU = PH ? both(PH.ph1.up, PH.rt.up) : RD.up, aD = PH ? both(PH.ph1.down, PH.rt.down) : RD.down;
+      modelLines($("rd-all"), r, hourly, "Redispatch, turned up and down", unit, [{ name: "Up", values: agg(aU), color: UP_C }, { name: "Down", values: agg(aD), color: DOWN_C }], hourly ? 0 : 1);
+      if (PH) {
+        modelLines($("rd-p1"), r, hourly, "Phase I/II, turned up and down", unit, [{ name: "Up", values: agg(PH.ph1.up), color: UP_C }, { name: "Down", values: agg(PH.ph1.down), color: DOWN_C }], hourly ? 0 : 1);
+        modelLines($("rd-rt"), r, hourly, "Real time, turned up and down", unit, [{ name: "Up", values: agg(PH.rt.up), color: UP_C }, { name: "Down", values: agg(PH.rt.down), color: DOWN_C }], hourly ? 0 : 1);
+      }
+    });
+    // volumes and cost by phase, then by plant type
+    const row = (l, u, d, c, cls) => `<tr class="${cls || ""}"><td>${l}</td><td class="num">${nf(u, 0)}</td><td class="num">${nf(d, 0)}</td><td class="num">${meur(c)}</td><td class="num">${perMWh(c, u)}</td></tr>`;
+    $("rd-phase-cost").innerHTML = `<div class="tbl-block"><h4 class="tbl-h">Volume and cost by phase</h4>`
+      + `<p class="tbl-sub">Over the ${nf(solved, 0)} solved hours. Extra cost over the market as REE settles it (P.O. 14.4), with the model's bids, start-ups included.</p>`
+      + `<div class="table-wrap"><table><thead><tr><th></th><th class="num">Up, GWh</th><th class="num">Down, GWh</th><th class="num">Extra cost, M€</th><th class="num">€ per MWh up</th></tr></thead><tbody>`
+      + (PH ? row("Phase I/II (after the day-ahead)", G(PH.ph1.up), G(PH.ph1.down), cP1) + row("Real time", G(PH.rt.up), G(PH.rt.down), cRt) : "")
+      + row("All redispatch", upAll, dnAll, cAll, "key-row")
+      + (PH ? `<tr><td class="pv-muted-txt">per unit, from the market schedule ¹</td><td class="num pv-muted-txt">${nf(G(RD.up), 0)}</td><td class="num pv-muted-txt">${nf(G(RD.down), 0)}</td><td></td><td></td></tr>` : "")
+      + (RD.losses ? `<tr><td class="pv-muted-txt">grid losses in the AC stage</td><td class="num pv-muted-txt">${nf(G(RD.losses), 0)}</td><td></td><td></td><td></td></tr>` : "")
+      + `</tbody></table></div></div>`;
+    if (RD.up_by && RD.down_by) {
+      const types = Object.keys(RD.up_by);
+      const tu = types.reduce((s, t) => s + G(RD.up_by[t]), 0), tdn = types.reduce((s, t) => s + G(RD.down_by[t]), 0);
+      const share = (a, b) => b ? `<span class="pct-below">${nf(100 * a / b, 0)} %</span>` : "";
+      $("rd-table").innerHTML = `<thead><tr><th>By plant type: change per unit from the market schedule, over the ${nf(solved, 0)} solved hours</th><th class="num">Up, GWh</th><th class="num">Down, GWh</th></tr></thead><tbody>`
+        + types.map(t => `<tr><td>${esc(t)}</td><td class="num">${nf(G(RD.up_by[t]), 0)}${share(G(RD.up_by[t]), tu)}</td><td class="num">${nf(G(RD.down_by[t]), 0)}${share(G(RD.down_by[t]), tdn)}</td></tr>`).join("")
+        + `<tr class="total-row"><td>All plant types</td><td class="num">${nf(tu, 0)}</td><td class="num">${nf(tdn, 0)}</td></tr></tbody>`;
+    }
+    // cost per day (or hour), by phase
+    const cu = hourly ? "€ per hour" : "€ per day";
+    const cv = a => hourly ? a.map((x, i) => ok(i) && x != null ? x : null) : dailySum(a.map((x, i) => ok(i) ? x : null), nd).map(x => x == null ? null : x * 1000);   // dailySum divides by 1000
+    const cs = PH ? [{ name: "Phase I/II", values: cv(PH.ph1.cost), color: UP_C }, { name: "Real time", values: cv(PH.rt.cost), color: DOWN_C }, { name: "All", values: cv(both(PH.ph1.cost, PH.rt.cost)), color: "var(--ink, currentColor)", width: 1.5 }]
+                  : RD.cost ? [{ name: "All", values: cv(RD.cost), color: UP_C }] : null;
+    $("rd-cost-note").textContent = (PH ? "¹ Each unit's change from the market schedule, all phases together: it includes the plants the AC stage turns up to cover grid losses, which the markets do not see (the 2024 pages' “Model, redispatch” row and the table by plant type use it). The rows above are the phases' own records, which the costs use. Phase I/II's cost comes from its own objective; real time is settled with the model's bids. Both count start-ups. " : "")
+      + "Grid losses: the copper-plate markets have none.";
+    if (cs) requestAnimationFrame(() => modelLines($("rd-cost-chart"), r, hourly, "Redispatch extra cost", cu, cs, 0));
+  }
+
+  function renderBalancingModel(r) {
+    const nd = r.days.length, hourly = nd <= 3, B = r.balancing, P = r.price.BAL;
+    const host = $("bal-chart");
+    const series = [{ name: "Model, balancing (BAL)", values: hourly ? P : dailyMean(P, nd), color: "var(--model)", width: 2 }];
+    lineChart(host, {
+      n: series[0].values.length, height: 300, yUnit: "€/MWh", label: "Balancing price, model", endLabels: true,
+      xTicks: dayTicks(r.days, hourly, host.clientWidth - 60), onZoom: (a, b) => zoomFromChart(a, b, hourly), series,
+      tooltip: i => `<b>${hourly ? dayLabel(r.days[Math.floor(i / 24)]) + ", " + hh(i % 24) : dayLabel(r.days[i]) + " (daily mean)"}</b>`
+        + `<div class="row"><i class="sw-line" style="background:var(--model)"></i>Model, balancing (BAL)<span class="v">${nf(series[0].values[i])} €/MWh</span></div>`,
+    });
+    const vhost = $("bal-vol");
+    if (!B) {
+      vhost.innerHTML = ""; $("imb-table").innerHTML = "";
+      $("bal-tables").innerHTML = `<p class="fineprint">The model's balancing volume is not in this run's package yet; publish it again with the current publish_run.py.</p>`;
+      return;
+    }
+    const sum = a => a ? a.reduce((s, x) => s + (x || 0), 0) / 1000 : 0;
+    const sumAbs = a => a ? a.reduce((s, x) => s + Math.abs(x || 0), 0) / 1000 : 0;
+    const wmean = (vol, price) => { let num = 0, v = 0; vol.forEach((x, h) => { const q = Math.abs(x || 0); if (q > 0 && price[h] != null) { num += q * price[h]; v += q; } }); return v > 0 ? num / v : null; };
+    const money = (vol, price) => vol.reduce((t, x, h) => t + (x && price[h] != null ? Math.abs(x) * price[h] : 0), 0);
+    const paid = money(B.up, P), recv = money(B.down, P);
+    const meur = x => nf(x / 1e6, Math.abs(x) < 1e7 ? 2 : 1);
+    const days = `${nd} day${nd > 1 ? "s" : ""}`;
+    const block = (title, sub, inner) => `<div class="tbl-block"><h4 class="tbl-h">${title}</h4>${sub ? `<p class="tbl-sub">${sub}</p>` : ""}<div class="table-wrap"><table>${inner}</table></div></div>`;
+    $("bal-tables").innerHTML =
+      block("Balancing energy", `Totals over the ${days} shown.`,
+        `<thead><tr><th></th><th class="num">Up, GWh</th><th class="num">Down, GWh</th><th class="num">Price up, €/MWh</th><th class="num">Price down, €/MWh</th></tr></thead><tbody>`
+        + `<tr class="key-row model"><td>${term("Model, balancing stage", "model_bal")}</td><td class="num">${nf(sum(B.up), 0)}</td><td class="num">${nf(sum(B.down), 0)}</td>`
+        + `<td class="num">${nf(wmean(B.up, P), 1)}<span class="pct-below">hours turned up</span></td><td class="num">${nf(wmean(B.down, P), 1)}<span class="pct-below">hours turned down</span></td></tr>`
+        + `<tr><td colspan="5" class="pv-tbc">The model has <b>one</b> balancing price per hour, for both directions: its two price cells are that same price, averaged over the hours it turned plants up or down (weighted by MWh).</td></tr></tbody>`)
+      + block("What balancing cost, million €", "MWh × price, hour by hour. Plants turned up are paid; plants turned down buy the energy back.",
+        `<thead><tr><th></th><th class="num">Model</th></tr></thead><tbody>`
+        + `<tr class="money-row"><td>Paid for up, to the plants</td><td class="num">${meur(paid)}</td></tr>`
+        + `<tr class="money-row"><td>Received for down, from the plants</td><td class="num">${meur(recv)}</td></tr>`
+        + `<tr class="money-row key"><td>Net cost of balancing (paid − received)</td><td class="num">${meur(paid - recv)}</td></tr></tbody>`);
+    $("imb-table").innerHTML = `<thead><tr><th></th><th>Sum of hourly absolute values, GWh</th></tr></thead><tbody>`
+      + `<tr><td>${term("Model, forecast change from CID to balancing", "model_imb")}</td><td>${nf(sumAbs(B.need), 0)}</td></tr></tbody>`;
+    const unit = hourly ? "MW" : "GWh/day", ag = a => hourly ? a : dailySum(a, nd);
+    vhost.innerHTML = `<h4 class="rd-h4">Balancing energy per day</h4><div class="legend"><span><i class="sw-line" style="background:${UP_C}"></i>Turned up</span><span><i class="sw-line" style="background:${DOWN_C}"></i>Turned down</span></div><div class="chart" id="bal-updown"></div>`;
+    requestAnimationFrame(() => modelLines($("bal-updown"), r, hourly, "Balancing, turned up and down", unit, [{ name: "Up", values: ag(B.up), color: UP_C }, { name: "Down", values: ag(B.down), color: DOWN_C }], hourly ? 0 : 1));
+  }
+
   // ---------- redispatch: model vs what REE really did (e·sios) ----------
   function renderRedispatch(r) {
     if ($("sec-rd").hidden) return;
+    setScenHead("sec-rd", !!r.scenario);
+    if (r.scenario) return renderRedispatchModel(r);
     const host = $("rd-charts");
     if (!window.ESIOS) { host.innerHTML = `<p class="fineprint">reference/esios_2024.js is missing. Run tools/build_esios.py.</p>`; return; }
     const nd = r.days.length, N = nd * 24, h0 = r.offset * 24, hourly = nd <= 3;
@@ -3383,6 +3531,8 @@
       if (p.textContent.length < 200) return;
       const d = document.createElement("details"); d.className = "howto more";
       d.innerHTML = "<summary>Sources and details</summary>";
+      // a note about real data hides with its wrapper on scenario runs, not inside an empty one
+      if (p.hasAttribute("data-noscen")) { d.setAttribute("data-noscen", ""); d.hidden = p.hidden; p.removeAttribute("data-noscen"); p.hidden = false; }
       p.replaceWith(d); d.appendChild(p);
     });
   }

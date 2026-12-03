@@ -173,7 +173,7 @@
         </div>
       </section>
 
-      <section class="card" id="sec-rd" data-real role="tabpanel" data-tabs="overview esios">
+      <section class="card" id="sec-rd" data-real data-scen role="tabpanel" data-tabs="overview esios">
         <div class="sec-head">
           <div>
             <h3>Redispatch: model vs what REE really did</h3>
@@ -188,10 +188,10 @@
         <h4 class="rd-h4">Extra cost of redispatch</h4>
         <div class="chart" id="rd-cost-chart"></div>
         <div id="rd-cost-phases"></div>
-        <h4 class="rd-h4">Why the difference?</h4>
-        <div id="rd-why"></div>
-        <p class="fineprint" id="rd-why-note"></p>
-        <p class="fineprint">Pooled to match the model's single redispatch stage: REE's technical constraints after the day-ahead market (phase I turns plants up or down for grid security, phase II rebalances) plus real-time constraints, Spanish peninsula, from e·sios (volumes 701–704, 720, 721; costs 1373–1376) and, for real time, REE's per-unit records (I90; e·sios 1723, 1724 are gross payments). REE pays what goes up its own bid including start-up costs, and refunds what goes down at its bid or the day-ahead price (P.O. 3.2, P.O. 14.4); the cost is the extra cost over the market, paid by consumers. Model: redispatch minus balancing over all units except the border flows; it includes grid losses, and failed redispatch hours have no value. Its cost: REE-way runs on REE's measure (phase I/II from its own objective, real time settled with its bids and start-ups); other runs at the model's marginal costs. The phase blocks need a package with the split by phase.</p>
+        <h4 class="rd-h4" data-noscen>Why the difference?</h4>
+        <div id="rd-why" data-noscen></div>
+        <p class="fineprint" id="rd-why-note" data-noscen></p>
+        <p class="fineprint" data-noscen>Pooled to match the model's single redispatch stage: REE's technical constraints after the day-ahead market (phase I turns plants up or down for grid security, phase II rebalances) plus real-time constraints, Spanish peninsula, from e·sios (volumes 701–704, 720, 721; costs 1373–1376) and, for real time, REE's per-unit records (I90; e·sios 1723, 1724 are gross payments). REE pays what goes up its own bid including start-up costs, and refunds what goes down at its bid or the day-ahead price (P.O. 3.2, P.O. 14.4); the cost is the extra cost over the market, paid by consumers. Model: redispatch minus balancing over all units except the border flows; it includes grid losses, and failed redispatch hours have no value. Its cost: REE-way runs on REE's measure (phase I/II from its own objective, real time settled with its bids and start-ups); other runs at the model's marginal costs. The phase blocks need a package with the split by phase.</p>
       </section>
 
       <section class="card" id="sec-grid" role="tabpanel" data-tabs="overview grid">
@@ -347,7 +347,7 @@
         <div id="led-body"></div>
       </section>
 
-      <section class="card" id="sec-bal" data-real role="tabpanel" data-tabs="overview balancing">
+      <section class="card" id="sec-bal" data-real data-scen role="tabpanel" data-tabs="overview balancing">
         <div class="sec-head">
           <div>
             <h3>Balancing: the model's BAL stage vs REE's balancing markets</h3>
@@ -356,11 +356,11 @@
         </div>
         <div class="legend" id="bal-legend"></div>
         <div class="chart" id="bal-chart"></div>
-        <div class="legend pv-gap" id="bal-vol-legend"><span><i class="sw-line" style="background:var(--real)"></i>REE (aFRR + mFRR + RR)</span><span><i class="sw-line" style="background:var(--model)"></i>Model, balancing stage</span></div>
+        <div class="legend pv-gap" id="bal-vol-legend" data-noscen><span><i class="sw-line" style="background:var(--real)"></i>REE (aFRR + mFRR + RR)</span><span><i class="sw-line" style="background:var(--model)"></i>Model, balancing stage</span></div>
         <div id="bal-vol"></div>
         <div id="bal-tables"></div>
-        <div class="tbl-block"><h4 class="tbl-h">What had to be balanced</h4><p class="tbl-sub">REE's net imbalance vs the model's forecast change after CID, over the days shown.</p><div class="table-wrap"><table id="imb-table"></table></div></div>
-        <p class="fineprint">REE: e·sios indicators 680–683 (aFRR), 10394/10395 and 676/677 (mFRR; 10386/10387 in December), 1782–1784 (RR), 1338 (net imbalance). Prices are averaged over the hours with activation. Model: the balancing stage's change from the continuous intraday schedule, and the forecast change (load − wind − solar) it covers.</p>
+        <div class="tbl-block"><h4 class="tbl-h">What had to be balanced</h4><p class="tbl-sub" data-scen-text="The model's forecast change after CID (load − wind − solar), over the days shown.">REE's net imbalance vs the model's forecast change after CID, over the days shown.</p><div class="table-wrap"><table id="imb-table"></table></div></div>
+        <p class="fineprint" data-noscen>REE: e·sios indicators 680–683 (aFRR), 10394/10395 and 676/677 (mFRR; 10386/10387 in December), 1782–1784 (RR), 1338 (net imbalance). Prices are averaged over the hours with activation. Model: the balancing stage's change from the continuous intraday schedule, and the forecast change (load − wind − solar) it covers.</p>
       </section>
 
       <section class="card" id="sec-stages" role="tabpanel" data-tabs="overview stages">
